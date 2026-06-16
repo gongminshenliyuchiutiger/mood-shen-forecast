@@ -1,0 +1,664 @@
+<!DOCTYPE html>
+<html lang="zh-Hant">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <!-- 1. 瀏覽器標題修改 -->
+    <title>神麼心情氣象臺系統</title>
+    
+    <!-- 引入 Font Awesome 6.5.1 (全面使用) -->
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.1/css/all.min.css">
+    
+    <!-- 引入可愛圓體字型 -->
+    <link href="https://fonts.googleapis.com/css2?family=Fredoka:wght@400;600&family=Noto+Sans+TC:wght@400;700&display=swap" rel="stylesheet">
+    
+    <style>
+        :root {
+            --primary-color: #ffd1d8;
+            --bg-color: #f7f9fc;
+            --text-color: #4a4a4a;
+            --card-shadow: 0 8px 20px rgba(0, 0, 0, 0.06);
+            --card-hover-shadow: 0 12px 28px rgba(0, 0, 0, 0.12);
+        }
+
+        body {
+            font-family: 'Fredoka', 'Noto Sans TC', sans-serif;
+            background-color: var(--bg-color);
+            color: var(--text-color);
+            margin: 0;
+            padding: 20px;
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            min-height: 100vh;
+            position: relative;
+        }
+
+        header {
+            text-align: center;
+            margin-bottom: 30px;
+        }
+
+        /* 2. 網頁標題修改 */
+        header h1 {
+            font-size: 2.2rem;
+            color: #ff6b81;
+            margin-bottom: 10px;
+        }
+
+        header h1 i {
+            margin-right: 10px;
+        }
+
+        header p {
+            font-size: 1.1rem;
+            color: #7a7a7a;
+            margin-top: 0;
+        }
+
+        /* 氣象卡片容器 */
+        .weather-container {
+            display: grid;
+            grid-template-columns: repeat(auto-fit, minmax(180px, 1fr));
+            gap: 20px;
+            width: 100%;
+            max-width: 1100px;
+            margin-bottom: 40px;
+        }
+
+        /* 氣象卡片基礎樣式 */
+        .mood-card {
+            background: white;
+            border-radius: 24px;
+            padding: 25px 15px;
+            text-align: center;
+            box-shadow: var(--card-shadow);
+            transition: all 0.3s cubic-bezier(0.175, 0.885, 0.32, 1.275);
+            cursor: pointer;
+            position: relative;
+            border: 3px solid transparent;
+            overflow: hidden;
+        }
+
+        .mood-card:hover {
+            transform: translateY(-8px);
+            box-shadow: var(--card-hover-shadow);
+        }
+
+        .mood-card.active {
+            border-color: #ff6b81;
+            background-color: #fff9fa;
+        }
+
+        /* 手勢標籤與 Font Awesome 天氣圖標 */
+        .finger-badge {
+            position: absolute;
+            top: 15px;
+            left: 15px;
+            background: #ff6b81;
+            color: white;
+            font-weight: bold;
+            font-size: 1rem;
+            padding: 5px 10px;
+            border-radius: 20px;
+            display: flex;
+            align-items: center;
+            gap: 5px;
+            box-shadow: 0 4px 10px rgba(255, 107, 129, 0.3);
+        }
+
+        /* Q版角色插圖容器 */
+        .avatar-box {
+            width: 120px;
+            height: 120px;
+            margin: 15px auto;
+            position: relative;
+        }
+
+        .avatar-box svg {
+            width: 100%;
+            height: 100%;
+        }
+
+        .mood-title {
+            font-size: 1.4rem;
+            font-weight: bold;
+            margin: 10px 0 5px 0;
+            color: #2c2c2c;
+        }
+
+        .mood-desc {
+            font-size: 0.9rem;
+            color: #8a8a8a;
+            margin: 0;
+            line-height: 1.4;
+        }
+
+        /* 底部互動看板 */
+        .dashboard {
+            width: 100%;
+            max-width: 600px;
+            background: white;
+            padding: 25px;
+            border-radius: 24px;
+            box-shadow: var(--card-shadow);
+            text-align: center;
+            margin-bottom: 30px;
+        }
+
+        .dashboard h2 {
+            margin-top: 0;
+            color: #ff6b81;
+            font-size: 1.5rem;
+        }
+
+        .dashboard h2 i {
+            margin-right: 8px;
+        }
+
+        .feedback-text {
+            font-size: 1.2rem;
+            color: #4a4a4a;
+            min-height: 60px;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            font-weight: bold;
+        }
+
+        /* 課堂投票統計 (適合白板教學) */
+        .stats-panel {
+            width: 100%;
+            max-width: 600px;
+            background: #fff;
+            padding: 25px;
+            border-radius: 24px;
+            box-shadow: var(--card-shadow);
+            margin-bottom: 50px;
+        }
+
+        .stats-panel h3 {
+            margin-top: 0;
+            text-align: center;
+            color: #333;
+        }
+
+        .stats-panel h3 i {
+            margin-right: 8px;
+        }
+
+        .stat-row {
+            display: flex;
+            align-items: center;
+            margin-bottom: 12px;
+        }
+
+        .stat-label {
+            width: 110px;
+            font-weight: bold;
+            display: flex;
+            align-items: center;
+            gap: 6px;
+        }
+
+        .progress-bar-bg {
+            flex-grow: 1;
+            background: #eee;
+            height: 16px;
+            border-radius: 10px;
+            overflow: hidden;
+            margin: 0 15px;
+        }
+
+        .progress-bar-fill {
+            height: 100%;
+            width: 0%;
+            border-radius: 10px;
+            transition: width 0.4s ease;
+        }
+
+        .btn-reset {
+            display: block;
+            margin: 20px auto 0 auto;
+            background: #ff6b81;
+            color: white;
+            border: none;
+            padding: 10px 20px;
+            border-radius: 50px;
+            font-size: 1rem;
+            cursor: pointer;
+            font-family: inherit;
+            box-shadow: 0 4px 10px rgba(255, 107, 129, 0.2);
+            transition: transform 0.2s;
+        }
+
+        .btn-reset i {
+            margin-right: 6px;
+        }
+
+        .btn-reset:hover {
+            transform: scale(1.05);
+        }
+
+        /* 頁尾版權與 FB 連結樣式 */
+        footer {
+            width: 100%;
+            text-align: center;
+            padding: 20px 0;
+            border-top: 1px solid rgba(0, 0, 0, 0.05);
+            margin-top: auto;
+        }
+
+        .fb-link {
+            display: inline-flex;
+            align-items: center;
+            gap: 8px;
+            color: #1877f2;
+            text-decoration: none;
+            font-weight: bold;
+            font-size: 1.1rem;
+            margin-bottom: 10px;
+            transition: transform 0.2s;
+        }
+
+        .fb-link:hover {
+            transform: scale(1.08);
+        }
+
+        .copyright {
+            font-size: 0.9rem;
+            color: #8a8a8a;
+            margin: 5px 0 0 0;
+        }
+
+        /* 吉祥物樣式：懸停時會霓虹彩色發光與抖動，且可拖曳 */
+        #mascot-container {
+            position: fixed;
+            bottom: 20px;
+            left: 20px;
+            z-index: 1000;
+            width: 120px;
+            height: 120px;
+            cursor: grab;
+            user-select: none;
+            -webkit-user-drag: none;
+            transition: filter 0.2s, transform 0.2s;
+        }
+
+        #mascot-container img {
+            width: 100%;
+            height: 100%;
+            pointer-events: none; /* 防止拖曳圖片本身時發生瀏覽器預設行為 */
+        }
+
+        /* 吉祥物懸停特效：霓虹彩色發光 (Neon Glow) + 抖動 (Shake) */
+        #mascot-container:hover {
+            animation: shake 0.3s infinite, neonGlow 2.5s linear infinite;
+        }
+
+        /* 抖動動畫 */
+        @keyframes shake {
+            0% { transform: translate(0, 0) rotate(0deg); }
+            10% { transform: translate(-3px, -2px) rotate(-1.5deg); }
+            20% { transform: translate(-2px, 2px) rotate(1.5deg); }
+            30% { transform: translate(2px, -2px) rotate(0deg); }
+            40% { transform: translate(-2px, -2px) rotate(1.5deg); }
+            50% { transform: translate(2px, 2px) rotate(-1.5deg); }
+            60% { transform: translate(-2px, 2px) rotate(0deg); }
+            70% { transform: translate(2px, -2px) rotate(1.5deg); }
+            80% { transform: translate(-2px, -2px) rotate(-1.5deg); }
+            90% { transform: translate(2px, 2px) rotate(0deg); }
+            100% { transform: translate(0, 0) rotate(0deg); }
+        }
+
+        /* 霓虹發光動畫 */
+        @keyframes neonGlow {
+            0% { filter: drop-shadow(0 0 8px #ff007f) drop-shadow(0 0 20px #ff007f); }
+            20% { filter: drop-shadow(0 0 8px #00f0ff) drop-shadow(0 0 20px #00f0ff); }
+            40% { filter: drop-shadow(0 0 8px #7000ff) drop-shadow(0 0 20px #7000ff); }
+            60% { filter: drop-shadow(0 0 8px #00ff66) drop-shadow(0 0 20px #00ff66); }
+            80% { filter: drop-shadow(0 0 8px #ffeb3b) drop-shadow(0 0 20px #ffeb3b); }
+            100% { filter: drop-shadow(0 0 8px #ff007f) drop-shadow(0 0 20px #ff007f); }
+        }
+
+        /* 各天氣代表色 */
+        .color-sunny { background: #ffd54f; }
+        .color-cloudy { background: #b0bec5; }
+        .color-rainy { background: #64b5f6; }
+        .color-foggy { background: #cfd8dc; }
+        .color-turning { background: #ffb74d; }
+    </style>
+</head>
+<body>
+
+    <!-- 吉祥物 LiyuChillGuy：初始位於左下角，支援桌面端與行動端拖曳 -->
+    <div id="mascot-container">
+        <img src="image/LiyuChillGuy.svg" alt="LiyuChillGuy">
+    </div>
+
+    <header>
+        <!-- Font Awesome 標題圖標 -->
+        <h1><i class="fa-solid fa-cloud-sun-rain"></i> 神麼心情氣象臺系統</h1>
+        <p>比出你的手指，告訴老師你今天的狀態吧！</p>
+    </header>
+
+    <div class="weather-container">
+        
+        <!-- 1指 晴天 -->
+        <div class="mood-card" onclick="selectMood(1)" id="card-1">
+            <div class="finger-badge"><i class="fa-solid fa-sun"></i> 1</div>
+            <div class="avatar-box">
+                <svg viewBox="0 0 100 100">
+                    <!-- 背景太陽 -->
+                    <circle cx="85" cy="20" r="12" fill="#ffb74d"/>
+                    <path d="M 85 5 L 85 0 M 85 35 L 85 40 M 70 20 L 65 20 M 100 20 L 105 20" stroke="#ffb74d" stroke-width="2"/>
+                    <!-- Q版臉部 -->
+                    <circle cx="50" cy="55" r="28" fill="#ffe0b2"/>
+                    <!-- 灰色衣服 -->
+                    <path d="M 30 83 Q 50 78 70 83 L 70 100 L 30 100 Z" fill="#b0bec5"/>
+                    <text x="50" y="93" font-size="6" fill="#455a64" text-anchor="middle" font-weight="bold">GMS</text>
+                    <!-- 深色斜瀏海長髮 -->
+                    <path d="M 22 55 Q 22 25 50 25 Q 78 25 78 55 Q 78 85 75 85 Q 72 40 50 35 Q 25 40 25 85" fill="#212121"/>
+                    <!-- 開心大眼睛 -->
+                    <path d="M 38 52 Q 42 47 46 52" stroke="#212121" stroke-width="3" fill="none" stroke-linecap="round"/>
+                    <path d="M 54 52 Q 58 47 62 52" stroke="#212121" stroke-width="3" fill="none" stroke-linecap="round"/>
+                    <!-- 腮紅 -->
+                    <circle cx="33" cy="62" r="4" fill="#ff8a80" opacity="0.8"/>
+                    <circle cx="67" cy="62" r="4" fill="#ff8a80" opacity="0.8"/>
+                    <!-- 燦爛笑容 -->
+                    <path d="M 46 65 Q 50 70 54 65" stroke="#212121" stroke-width="2.5" fill="none" stroke-linecap="round"/>
+                </svg>
+            </div>
+            <div class="mood-title">晴天</div>
+            <div class="mood-desc">精神百倍<br>充滿朝氣與活力！</div>
+        </div>
+
+        <!-- 2指 多雲 -->
+        <div class="mood-card" onclick="selectMood(2)" id="card-2">
+            <div class="finger-badge"><i class="fa-solid fa-cloud"></i> 2</div>
+            <div class="avatar-box">
+                <svg viewBox="0 0 100 100">
+                    <!-- 背景雲朵 -->
+                    <path d="M 70 25 Q 75 15 85 20 Q 95 20 93 30 Q 85 35 70 30 Z" fill="#cfd8dc"/>
+                    <!-- Q版臉部 -->
+                    <circle cx="50" cy="55" r="28" fill="#ffe0b2"/>
+                    <!-- 灰色衣服 -->
+                    <path d="M 30 83 Q 50 78 70 83 L 70 100 L 30 100 Z" fill="#b0bec5"/>
+                    <text x="50" y="93" font-size="6" fill="#455a64" text-anchor="middle" font-weight="bold">GMS</text>
+                    <!-- 深色斜瀏海長髮 -->
+                    <path d="M 22 55 Q 22 25 50 25 Q 78 25 78 55 Q 78 85 75 85 Q 72 40 50 35 Q 25 40 25 85" fill="#212121"/>
+                    <!-- 溫和眼睛 -->
+                    <circle cx="42" cy="52" r="2.5" fill="#212121"/>
+                    <circle cx="58" cy="52" r="2.5" fill="#212121"/>
+                    <!-- 微妙一字嘴 -->
+                    <line x1="46" y1="64" x2="54" y2="64" stroke="#212121" stroke-width="2.5" stroke-linecap="round"/>
+                    <!-- 輕微腮紅 -->
+                    <circle cx="33" cy="62" r="3" fill="#ff8a80" opacity="0.5"/>
+                    <circle cx="67" cy="62" r="3" fill="#ff8a80" opacity="0.5"/>
+                </svg>
+            </div>
+            <div class="mood-title">多雲</div>
+            <div class="mood-desc">平靜放鬆<br>普通、還可以～</div>
+        </div>
+
+        <!-- 3指 陣雨 -->
+        <div class="mood-card" onclick="selectMood(3)" id="card-3">
+            <div class="finger-badge"><i class="fa-solid fa-cloud-showers-heavy"></i> 3</div>
+            <div class="avatar-box">
+                <svg viewBox="0 0 100 100">
+                    <!-- 藍色雨滴 -->
+                    <path d="M 80 15 Q 82 23 80 25 Q 78 23 80 15 Z" fill="#4fc3f7"/>
+                    <path d="M 15 35 Q 17 43 15 45 Q 13 43 15 35 Z" fill="#4fc3f7"/>
+                    <!-- Q版臉部 -->
+                    <circle cx="50" cy="55" r="28" fill="#ffe0b2"/>
+                    <!-- 灰色衣服 -->
+                    <path d="M 30 83 Q 50 78 70 83 L 70 100 L 30 100 Z" fill="#b0bec5"/>
+                    <text x="50" y="93" font-size="6" fill="#455a64" text-anchor="middle" font-weight="bold">GMS</text>
+                    <!-- 深色斜瀏海長髮 -->
+                    <path d="M 22 55 Q 22 25 50 25 Q 78 25 78 55 Q 78 85 75 85 Q 72 40 50 35 Q 25 40 25 85" fill="#212121"/>
+                    <!-- 哭哭八字眼 -->
+                    <path d="M 38 50 L 44 54" stroke="#212121" stroke-width="3" stroke-linecap="round"/>
+                    <path d="M 62 50 L 56 54" stroke="#212121" stroke-width="3" stroke-linecap="round"/>
+                    <!-- 臉上眼淚 -->
+                    <path d="M 43 56 Q 44 60 42 61" stroke="#29b6f6" stroke-width="2" fill="none"/>
+                    <!-- 難過撇嘴 -->
+                    <path d="M 46 67 Q 50 62 54 67" stroke="#212121" stroke-width="2.5" fill="none" stroke-linecap="round"/>
+                </svg>
+            </div>
+            <div class="mood-title">陣雨</div>
+            <div class="mood-desc">有些沮喪<br>遇到了點小煩惱。</div>
+        </div>
+
+        <!-- 4指 起霧 -->
+        <div class="mood-card" onclick="selectMood(4)" id="card-4">
+            <div class="finger-badge"><i class="fa-solid fa-smog"></i> 4</div>
+            <div class="avatar-box">
+                <svg viewBox="0 0 100 100">
+                    <!-- 霧氣線條 -->
+                    <path d="M 10 25 L 30 25 M 75 25 L 95 25" stroke="#cfd8dc" stroke-width="3" stroke-linecap="round"/>
+                    <!-- Q版臉部 -->
+                    <circle cx="50" cy="55" r="28" fill="#ffe0b2"/>
+                    <!-- 灰色衣服 -->
+                    <path d="M 30 83 Q 50 78 70 83 L 70 100 L 30 100 Z" fill="#b0bec5"/>
+                    <text x="50" y="93" font-size="6" fill="#455a64" text-anchor="middle" font-weight="bold">GMS</text>
+                    <!-- 深色斜瀏海長髮 -->
+                    <path d="M 22 55 Q 22 25 50 25 Q 78 25 78 55 Q 78 85 75 85 Q 72 40 50 35 Q 25 40 25 85" fill="#212121"/>
+                    <!-- 圈圈眼 (表示糊塗、想睡) -->
+                    <circle cx="42" cy="52" r="4" stroke="#212121" stroke-width="2" fill="none"/>
+                    <circle cx="58" cy="52" r="4" stroke="#212121" stroke-width="2" fill="none"/>
+                    <!-- 歪斜、波浪嘴 -->
+                    <path d="M 45 65 Q 47 62 50 65 T 55 65" stroke="#212121" stroke-width="2.5" fill="none" stroke-linecap="round"/>
+                    <!-- 問號 -->
+                    <text x="82" y="38" font-size="14" fill="#ffb74d" font-weight="bold">?</text>
+                </svg>
+            </div>
+            <div class="mood-title">起霧</div>
+            <div class="mood-desc">糊裡糊塗<br>沒睡飽或還在恍神。</div>
+        </div>
+
+        <!-- 5指 多雲轉晴 -->
+        <div class="mood-card" onclick="selectMood(5)" id="card-5">
+            <div class="finger-badge"><i class="fa-solid fa-cloud-sun"></i> 5</div>
+            <div class="avatar-box">
+                <svg viewBox="0 0 100 100">
+                    <!-- 雲朵後面藏太陽 -->
+                    <circle cx="73" cy="20" r="10" fill="#ffb74d"/>
+                    <path d="M 65 28 Q 70 20 80 23 Q 90 23 88 32 Q 80 35 65 32 Z" fill="#eceff1"/>
+                    <!-- Q版臉部 -->
+                    <circle cx="50" cy="55" r="28" fill="#ffe0b2"/>
+                    <!-- 灰色衣服 -->
+                    <path d="M 30 83 Q 50 78 70 83 L 70 100 L 30 100 Z" fill="#b0bec5"/>
+                    <text x="50" y="93" font-size="6" fill="#455a64" text-anchor="middle" font-weight="bold">GMS</text>
+                    <!-- 深色斜瀏海長髮 -->
+                    <path d="M 22 55 Q 22 25 50 25 Q 78 25 78 55 Q 78 85 75 85 Q 72 40 50 35 Q 25 40 25 85" fill="#212121"/>
+                    <!-- 眨一隻眼（充滿希望） -->
+                    <circle cx="42" cy="52" r="2.5" fill="#212121"/>
+                    <path d="M 54 52 Q 58 48 62 52" stroke="#212121" stroke-width="3" fill="none" stroke-linecap="round"/>
+                    <!-- 溫暖微調笑容 -->
+                    <path d="M 46 64 Q 50 68 54 64" stroke="#212121" stroke-width="2.5" fill="none" stroke-linecap="round"/>
+                    <!-- 腮紅 -->
+                    <circle cx="33" cy="62" r="3.5" fill="#ff8a80" opacity="0.8"/>
+                    <circle cx="67" cy="62" r="3.5" fill="#ff8a80" opacity="0.8"/>
+                </svg>
+            </div>
+            <div class="mood-title">多雲轉晴</div>
+            <div class="mood-desc">正在變好<br>重新出發，有信心！</div>
+        </div>
+
+    </div>
+
+    <!-- 互動回饋看板 -->
+    <div class="dashboard">
+        <h2><i class="fa-solid fa-wand-magic-sparkles"></i> 老師的溫馨指引</h2>
+        <div class="feedback-text" id="feedback-content">
+            點擊上方的氣象卡，看看心情天氣神老師想對你說什麼吧！
+        </div>
+    </div>
+
+    <!-- 班級今日心情統計 -->
+    <div class="stats-panel">
+        <h3><i class="fa-solid fa-chart-column"></i> 今日班級心情累計統計</h3>
+        <div id="stats-container">
+            <div class="stat-row">
+                <span class="stat-label"><i class="fa-solid fa-sun"></i> 1指 晴天</span>
+                <div class="progress-bar-bg"><div class="progress-bar-fill color-sunny" id="bar-1"></div></div>
+                <span id="count-1">0 人</span>
+            </div>
+            <div class="stat-row">
+                <span class="stat-label"><i class="fa-solid fa-cloud"></i> 2指 多雲</span>
+                <div class="progress-bar-bg"><div class="progress-bar-fill color-cloudy" id="bar-2"></div></div>
+                <span id="count-2">0 人</span>
+            </div>
+            <div class="stat-row">
+                <span class="stat-label"><i class="fa-solid fa-cloud-showers-heavy"></i> 3指 陣雨</span>
+                <div class="progress-bar-bg"><div class="progress-bar-fill color-rainy" id="bar-3"></div></div>
+                <span id="count-3">0 人</span>
+            </div>
+            <div class="stat-row">
+                <span class="stat-label"><i class="fa-solid fa-smog"></i> 4指 起霧</span>
+                <div class="progress-bar-bg"><div class="progress-bar-fill color-foggy" id="bar-4"></div></div>
+                <span id="count-4">0 人</span>
+            </div>
+            <div class="stat-row">
+                <span class="stat-label"><i class="fa-solid fa-cloud-sun"></i> 5指 轉晴</span>
+                <div class="progress-bar-bg"><div class="progress-bar-fill color-turning" id="bar-5"></div></div>
+                <span id="count-5">0 人</span>
+            </div>
+        </div>
+        <button class="btn-reset" onclick="resetStats()">
+            <i class="fa-solid fa-rotate-right"></i> 重置統計數據
+        </button>
+    </div>
+
+    <!-- 頁尾設計 -->
+    <footer>
+        <!-- FB 粉絲專頁圖標連結 -->
+        <div>
+            <a href="https://www.facebook.com/happyliyuchilltiger/" target="_blank" class="fb-link" title="前往粉絲專頁">
+                <i class="fa-brands fa-facebook"></i> 快樂鯉魚秋老虎
+            </a>
+        </div>
+        <!-- 版權文字 -->
+        <p class="copyright">Copyright &copy; Liyuchiutiger Gongminshen</p>
+    </footer>
+
+    <script>
+        // 老師想對學生說的悄悄話
+        const messages = {
+            1: "☀️ 太棒了！今天你就像一顆小太陽，充滿朝氣！讓我們一起帶著這股活力，快快樂樂地學習吧！",
+            2: "☁️ 狀態很平穩呢！這樣不疾不徐的步調非常棒。深呼吸一下，今天我們穩紮穩打地前進！",
+            3: "🌧️ 哎呀，天空下起雨來了。沒關係，老師在這裡陪著你。如果需要聊聊或休息一下，隨時舉手喔！",
+            4: "🌫️ 腦袋好像有點起霧、暈乎乎的對不對？我們先動一動肩膀、伸個懶腰，等一下喝口水，慢慢就會清醒囉！",
+            5: "⛅ 看到你的心情正在轉晴，老師真的非常高興！這代表你很有勇氣，正一步步克服困難，加油！"
+        };
+
+        // 班級心情票數統計
+        let voteData = { 1: 0, 2: 0, 3: 0, 4: 0, 5: 0 };
+
+        function selectMood(moodId) {
+            document.querySelectorAll('.mood-card').forEach(card => {
+                card.classList.remove('active');
+            });
+
+            document.getElementById(`card-${moodId}`).classList.add('active');
+
+            const feedbackBox = document.getElementById('feedback-content');
+            feedbackBox.style.opacity = 0;
+            setTimeout(() => {
+                feedbackBox.innerHTML = messages[moodId];
+                feedbackBox.style.opacity = 1;
+            }, 150);
+
+            voteData[moodId]++;
+            updateStats();
+        }
+
+        function updateStats() {
+            let totalVotes = Object.values(voteData).reduce((a, b) => a + b, 0);
+            
+            for (let i = 1; i <= 5; i++) {
+                const countSpan = document.getElementById(`count-${i}`);
+                const progressBar = document.getElementById(`bar-${i}`);
+                
+                countSpan.innerText = `${voteData[i]} 人`;
+                
+                let percentage = totalVotes > 0 ? (voteData[i] / totalVotes) * 100 : 0;
+                progressBar.style.width = `${percentage}%`;
+            }
+        }
+
+        function resetStats() {
+            voteData = { 1: 0, 2: 0, 3: 0, 4: 0, 5: 0 };
+            updateStats();
+            document.querySelectorAll('.mood-card').forEach(card => {
+                card.classList.remove('active');
+            });
+            document.getElementById('feedback-content').innerHTML = "點擊上方的氣象卡，看看 GongMinShen 老師想對你說什麼吧！";
+        }
+
+        // ==========================================
+        // 吉祥物拖曳控制代碼 (支援滑鼠與觸控事件)
+        // ==========================================
+        const mascot = document.getElementById('mascot-container');
+        let isDragging = false;
+        let startX, startY;
+
+        // 滑鼠事件
+        mascot.addEventListener('mousedown', dragStart);
+        document.addEventListener('mousemove', drag);
+        document.addEventListener('mouseup', dragEnd);
+
+        // 觸控事件 (適用於平板、行動裝置、電子白板)
+        mascot.addEventListener('touchstart', dragStart, { passive: false });
+        document.addEventListener('touchmove', drag, { passive: false });
+        document.addEventListener('touchend', dragEnd);
+
+        function dragStart(e) {
+            isDragging = true;
+            mascot.style.cursor = 'grabbing';
+            
+            const clientX = e.type === 'touchstart' ? e.touches[0].clientX : e.clientX;
+            const clientY = e.type === 'touchstart' ? e.touches[0].clientY : e.clientY;
+            
+            const rect = mascot.getBoundingClientRect();
+            // 計算滑鼠在吉祥物元件內部的相對偏移位置，確保拖曳時滑鼠維持在原處
+            startX = clientX - rect.left;
+            startY = clientY - rect.top;
+            
+            if (e.type === 'touchstart') e.preventDefault();
+        }
+
+        function drag(e) {
+            if (!isDragging) return;
+            
+            const clientX = e.type === 'touchmove' ? e.touches[0].clientX : e.clientX;
+            const clientY = e.type === 'touchmove' ? e.touches[0].clientY : e.clientY;
+            
+            let x = clientX - startX;
+            let y = clientY - startY;
+            
+            // 視窗邊界判定，防止吉祥物被拖出螢幕外面
+            const rect = mascot.getBoundingClientRect();
+            const minX = 0;
+            const minY = 0;
+            const maxX = window.innerWidth - rect.width;
+            const maxY = window.innerHeight - rect.height;
+            
+            x = Math.max(minX, Math.min(x, maxX));
+            y = Math.max(minY, Math.min(y, maxY));
+            
+            mascot.style.left = `${x}px`;
+            mascot.style.top = `${y}px`;
+            mascot.style.bottom = 'auto'; // 取消原先底部的 fixed 屬性定位
+            mascot.style.right = 'auto';
+            
+            if (e.type === 'touchmove') e.preventDefault();
+        }
+
+        function dragEnd() {
+            isDragging = false;
+            mascot.style.cursor = 'grab';
+        }
+    </script>
+</body>
+</html>
