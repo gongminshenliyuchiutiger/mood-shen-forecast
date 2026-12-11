@@ -3,7 +3,7 @@
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <!-- 1. 瀏覽器標題修改 -->
+    <!-- 1. 瀏覽器標題 -->
     <title>神麼心情氣象臺系統</title>
     
     <!-- 引入 Font Awesome 6.5.1 (全面使用) -->
@@ -12,13 +12,14 @@
     <!-- 引入可愛圓體字型 -->
     <link href="https://fonts.googleapis.com/css2?family=Fredoka:wght@400;600&family=Noto+Sans+TC:wght@400;700&display=swap" rel="stylesheet">
 
-    <!-- 引入 PeerJS (WebRTC P2P) 與 QRCode.js -->
+    <!-- 引入即時直連傳輸與 QR Code 產生套件 -->
     <script src="https://cdn.jsdelivr.net/npm/peerjs@1.5.5/dist/peerjs.min.js"></script>
     <script src="https://cdn.jsdelivr.net/npm/qrcodejs@1.0.0/qrcode.min.js"></script>
     
     <style>
         :root {
             --primary-color: #ffd1d8;
+            --accent-color: #ff6b81;
             --bg-color: #f7f9fc;
             --text-color: #4a4a4a;
             --card-shadow: 0 8px 20px rgba(0, 0, 0, 0.06);
@@ -34,7 +35,7 @@
             background-color: var(--bg-color);
             color: var(--text-color);
             margin: 0;
-            padding: 20px;
+            padding: 18px 20px;
             display: flex;
             flex-direction: column;
             align-items: center;
@@ -44,50 +45,199 @@
 
         header {
             text-align: center;
-            margin-bottom: 24px;
+            margin-bottom: 20px;
+            width: 100%;
+            max-width: 900px;
         }
 
-        /* 2. 網頁標題修改 */
         header h1 {
-            font-size: 2.2rem;
-            color: #ff6b81;
-            margin-bottom: 10px;
+            font-size: 2.1rem;
+            color: var(--accent-color);
+            margin: 0 0 6px 0;
+            line-height: 1.3;
         }
 
         header h1 i {
-            margin-right: 10px;
+            margin-right: 8px;
         }
 
         header p {
-            font-size: 1.1rem;
+            font-size: 1rem;
             color: #7a7a7a;
-            margin-top: 0;
+            margin: 0;
         }
 
         /* ==========================================
-           P2P 老師端 QR Code 控制台
+           老師端：右下角掃碼收集懸浮球
            ========================================== */
-        .p2p-host-panel {
-            width: 100%;
-            max-width: 1100px;
-            background: white;
-            border-radius: 24px;
-            padding: 20px 25px;
-            box-shadow: var(--card-shadow);
-            margin-bottom: 28px;
+        .fab-container {
+            position: fixed;
+            bottom: 22px;
+            right: 22px;
+            z-index: 1050;
             display: flex;
-            flex-wrap: wrap;
-            align-items: center;
-            gap: 24px;
-            border: 2px solid #ffe4e8;
+            flex-direction: column;
+            align-items: flex-end;
+            gap: 8px;
         }
 
-        .qr-wrapper {
+        .fab-toast {
+            background: #ffffff;
+            color: #2e7d32;
+            padding: 6px 12px;
+            border-radius: 50px;
+            box-shadow: 0 6px 18px rgba(0, 0, 0, 0.12);
+            border: 2px solid #c8e6c9;
+            font-size: 0.85rem;
+            font-weight: bold;
+            display: none;
+            align-items: center;
+            gap: 6px;
+            white-space: nowrap;
+            animation: slideUpFade 0.25s ease-out;
+        }
+
+        .fab-toast.show {
+            display: inline-flex;
+        }
+
+        @keyframes slideUpFade {
+            from { opacity: 0; transform: translateY(8px); }
+            to { opacity: 1; transform: translateY(0); }
+        }
+
+        #scan-fab {
+            width: 62px;
+            height: 62px;
+            border-radius: 50%;
+            background: linear-gradient(135deg, #ff6b81, #ff8fa3);
+            color: white;
+            border: 3px solid #ffffff;
+            box-shadow: 0 8px 24px rgba(255, 107, 129, 0.42);
+            cursor: pointer;
             display: flex;
             flex-direction: column;
             align-items: center;
+            justify-content: center;
+            position: relative;
+            transition: transform 0.22s cubic-bezier(0.175, 0.885, 0.32, 1.275), box-shadow 0.22s;
+            font-family: inherit;
+        }
+
+        #scan-fab:hover {
+            transform: scale(1.08) translateY(-2px);
+            box-shadow: 0 12px 28px rgba(255, 107, 129, 0.55);
+        }
+
+        #scan-fab i {
+            font-size: 1.4rem;
+        }
+
+        #scan-fab .fab-label {
+            font-size: 0.65rem;
+            font-weight: bold;
+            margin-top: 2px;
+        }
+
+        .fab-badge {
+            position: absolute;
+            top: -5px;
+            right: -5px;
+            min-width: 22px;
+            height: 22px;
+            padding: 0 5px;
+            border-radius: 50px;
+            background: #2e7d32;
+            color: white;
+            font-size: 0.75rem;
+            font-weight: bold;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            border: 2px solid #ffffff;
+            box-shadow: 0 2px 6px rgba(0, 0, 0, 0.2);
+        }
+
+        .fab-pulse {
+            animation: fabPulse 0.6s ease;
+        }
+
+        @keyframes fabPulse {
+            0% { transform: scale(1); }
+            40% { transform: scale(1.16); }
+            100% { transform: scale(1); }
+        }
+
+        /* ==========================================
+           老師端：不遮擋主畫面的浮動掃碼小卡 (可拖曳)
+           ========================================== */
+        .scan-floating-panel {
+            position: fixed;
+            bottom: 94px;
+            right: 22px;
+            z-index: 1045;
+            width: 272px;
+            background: rgba(255, 255, 255, 0.98);
+            border-radius: 22px;
+            padding: 14px;
+            box-shadow: 0 12px 34px rgba(0, 0, 0, 0.16);
+            border: 2px solid #ffe4e8;
+            display: none;
+            flex-direction: column;
+            align-items: center;
+            gap: 10px;
+            animation: popIn 0.2s ease-out;
+        }
+
+        .scan-floating-panel.show {
+            display: flex;
+        }
+
+        .scan-floating-panel.large-qr {
+            width: 320px;
+        }
+
+        .scan-panel-header {
+            width: 100%;
+            display: flex;
+            align-items: center;
+            justify-content: space-between;
             gap: 8px;
-            flex-shrink: 0;
+            cursor: grab;
+            user-select: none;
+            padding-bottom: 8px;
+            border-bottom: 1px solid #f1f3f5;
+        }
+
+        .scan-panel-header:active {
+            cursor: grabbing;
+        }
+
+        .scan-panel-title {
+            font-size: 1rem;
+            font-weight: bold;
+            color: var(--accent-color);
+            display: flex;
+            align-items: center;
+            gap: 6px;
+        }
+
+        .scan-panel-close {
+            width: 28px;
+            height: 28px;
+            border-radius: 50%;
+            border: none;
+            background: #f1f3f5;
+            color: #666;
+            cursor: pointer;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            font-size: 0.85rem;
+        }
+
+        .scan-panel-close:hover {
+            background: #e2e6ea;
         }
 
         #qrcode-box {
@@ -95,52 +245,127 @@
             padding: 10px;
             border-radius: 16px;
             border: 2px dashed #ffb8c3;
-            cursor: pointer;
-            transition: transform 0.2s, box-shadow 0.2s;
-            display: flex;
+            display: inline-flex;
             align-items: center;
             justify-content: center;
-            min-width: 152px;
-            min-height: 152px;
+            cursor: pointer;
+            transition: transform 0.2s;
         }
 
         #qrcode-box:hover {
-            transform: scale(1.04);
-            box-shadow: 0 6px 16px rgba(255, 107, 129, 0.2);
+            transform: scale(1.03);
         }
 
-        .p2p-info-col {
-            flex: 1;
-            min-width: 260px;
-            display: flex;
-            flex-direction: column;
-            gap: 10px;
-        }
-
-        .p2p-header-row {
+        .compact-metrics {
+            width: 100%;
             display: flex;
             flex-wrap: wrap;
-            align-items: center;
-            gap: 10px;
+            justify-content: center;
+            gap: 6px;
+            font-size: 0.8rem;
+            font-weight: bold;
         }
 
-        .p2p-title {
-            font-size: 1.3rem;
-            font-weight: bold;
-            color: #ff6b81;
-            margin: 0;
+        .metric-chip {
+            background: #fff3f5;
+            color: #d84a62;
+            padding: 4px 9px;
+            border-radius: 10px;
+            display: inline-flex;
+            align-items: center;
+            gap: 4px;
+        }
+
+        .compact-privacy {
+            font-size: 0.76rem;
+            color: #777;
             display: flex;
             align-items: center;
-            gap: 8px;
+            gap: 5px;
         }
 
+        .compact-actions {
+            width: 100%;
+            display: grid;
+            grid-template-columns: repeat(2, 1fr);
+            gap: 6px;
+        }
+
+        .btn-mini {
+            background: #f1f3f5;
+            color: #4a4a4a;
+            border: none;
+            padding: 7px 8px;
+            border-radius: 12px;
+            font-size: 0.8rem;
+            font-weight: bold;
+            cursor: pointer;
+            font-family: inherit;
+            display: inline-flex;
+            align-items: center;
+            justify-content: center;
+            gap: 5px;
+            transition: background 0.15s;
+        }
+
+        .btn-mini:hover {
+            background: #e2e6ea;
+        }
+
+        .btn-mini.primary {
+            background: var(--accent-color);
+            color: white;
+        }
+
+        .btn-mini.primary:hover {
+            background: #ff526b;
+        }
+
+        .modal-toast {
+            font-size: 0.8rem;
+            font-weight: bold;
+            color: #2e7d32;
+            min-height: 16px;
+            text-align: center;
+        }
+
+        .file-warning {
+            width: 100%;
+            background: #fff8e1;
+            border: 1px solid #ffe082;
+            color: #795548;
+            padding: 8px 10px;
+            border-radius: 12px;
+            font-size: 0.78rem;
+            line-height: 1.4;
+        }
+
+        .file-warning-input-row {
+            display: flex;
+            gap: 6px;
+            margin-top: 6px;
+        }
+
+        .file-warning input {
+            flex: 1;
+            min-width: 0;
+            padding: 5px 8px;
+            border-radius: 8px;
+            border: 1px solid #d7ccc8;
+            font-family: inherit;
+            font-size: 0.78rem;
+        }
+
+        /* ==========================================
+           通用狀態徽章與按鈕
+           ========================================== */
         .status-badge {
             display: inline-flex;
             align-items: center;
             gap: 6px;
-            padding: 5px 12px;
+            padding: 4px 11px;
             border-radius: 50px;
-            font-size: 0.88rem;
+            font-size: 0.82rem;
             font-weight: bold;
         }
 
@@ -159,164 +384,248 @@
             color: #c62828;
         }
 
-        .privacy-note {
-            font-size: 0.9rem;
-            color: #666;
-            background: #f8f9fb;
-            padding: 8px 12px;
-            border-radius: 12px;
-            border-left: 4px solid #64b5f6;
-            line-height: 1.5;
-        }
-
-        .p2p-metrics {
-            display: flex;
-            flex-wrap: wrap;
-            gap: 12px;
-            align-items: center;
-        }
-
-        .metric-chip {
-            background: #fff3f5;
-            color: #d84a62;
-            padding: 6px 14px;
-            border-radius: 12px;
-            font-weight: bold;
-            font-size: 0.95rem;
-            display: inline-flex;
-            align-items: center;
-            gap: 6px;
-        }
-
-        .p2p-actions {
-            display: flex;
-            flex-wrap: wrap;
-            gap: 10px;
-            margin-top: 2px;
-        }
-
-        .btn-p2p {
-            background: #ff6b81;
+        .btn-pill {
+            background: var(--accent-color);
             color: white;
             border: none;
-            padding: 8px 16px;
+            padding: 8px 14px;
             border-radius: 50px;
-            font-size: 0.92rem;
+            font-size: 0.88rem;
             cursor: pointer;
             font-family: inherit;
             display: inline-flex;
             align-items: center;
+            justify-content: center;
             gap: 6px;
-            transition: transform 0.2s, background 0.2s;
-            box-shadow: 0 4px 10px rgba(255, 107, 129, 0.2);
+            transition: transform 0.18s, background 0.18s;
+            box-shadow: 0 4px 10px rgba(255, 107, 129, 0.22);
         }
 
-        .btn-p2p:hover {
+        .btn-pill:hover {
             transform: translateY(-2px);
             background: #ff526b;
         }
 
-        .btn-p2p.secondary {
+        .btn-pill.secondary {
             background: #f1f3f5;
             color: #4a4a4a;
             box-shadow: none;
         }
 
-        .btn-p2p.secondary:hover {
+        .btn-pill.secondary:hover {
             background: #e2e6ea;
         }
 
-        .live-toast {
-            font-size: 0.92rem;
-            color: #2e7d32;
-            font-weight: bold;
-            min-height: 22px;
-            transition: opacity 0.3s;
+        .btn-pill.outline {
+            background: white;
+            color: var(--accent-color);
+            border: 2px solid #ffc2cb;
+            box-shadow: none;
         }
 
-        .file-warning {
-            width: 100%;
-            background: #fff8e1;
-            border: 1px solid #ffe082;
-            color: #795548;
-            padding: 12px 15px;
-            border-radius: 14px;
-            font-size: 0.9rem;
-            line-height: 1.5;
+        .btn-pill.outline:hover {
+            background: #fff5f7;
         }
 
-        .file-warning-input-row {
-            display: flex;
-            flex-wrap: wrap;
-            gap: 8px;
-            margin-top: 8px;
-        }
-
-        .file-warning input {
-            flex: 1;
-            min-width: 220px;
-            padding: 7px 12px;
-            border-radius: 10px;
-            border: 1px solid #d7ccc8;
-            font-family: inherit;
-            font-size: 0.9rem;
-        }
-
-        /* 放大投影 QR Code Modal */
-        .qr-modal-overlay {
+        /* ==========================================
+           作答名單檢視彈窗
+           ========================================== */
+        .modal-overlay {
             position: fixed;
             inset: 0;
-            background: rgba(0, 0, 0, 0.65);
+            background: rgba(0, 0, 0, 0.55);
             backdrop-filter: blur(4px);
             z-index: 2000;
             display: none;
             align-items: center;
             justify-content: center;
-            padding: 20px;
+            padding: 16px;
         }
 
-        .qr-modal-overlay.show {
+        .modal-overlay.show {
             display: flex;
         }
 
-        .qr-modal-card {
+        .modal-card {
             background: white;
-            border-radius: 28px;
-            padding: 32px;
-            text-align: center;
-            max-width: 420px;
+            border-radius: 24px;
+            padding: 22px;
             width: 100%;
+            max-width: 540px;
+            max-height: 88vh;
+            overflow-y: auto;
             box-shadow: 0 20px 50px rgba(0, 0, 0, 0.25);
-            animation: popIn 0.25s ease-out;
+            animation: popIn 0.2s ease-out;
         }
 
         @keyframes popIn {
-            from { transform: scale(0.88); opacity: 0; }
+            from { transform: scale(0.92); opacity: 0; }
             to { transform: scale(1); opacity: 1; }
         }
 
-        #qrcode-large {
+        .modal-header {
             display: flex;
+            align-items: center;
+            justify-content: space-between;
+            gap: 12px;
+            margin-bottom: 14px;
+            padding-bottom: 10px;
+            border-bottom: 1px solid #f1f3f5;
+        }
+
+        .modal-title {
+            margin: 0;
+            font-size: 1.25rem;
+            color: var(--accent-color);
+            display: flex;
+            align-items: center;
+            gap: 8px;
+        }
+
+        .modal-close-btn {
+            width: 34px;
+            height: 34px;
+            border-radius: 50%;
+            border: none;
+            background: #f1f3f5;
+            color: #555;
+            cursor: pointer;
+            display: flex;
+            align-items: center;
             justify-content: center;
-            margin: 18px auto;
-            padding: 14px;
-            background: white;
-            border-radius: 20px;
-            border: 3px dashed #ffb8c3;
-            width: fit-content;
+            font-size: 1rem;
+        }
+
+        .modal-close-btn:hover {
+            background: #e2e6ea;
+        }
+
+        .roster-filter-tabs {
+            display: flex;
+            flex-wrap: wrap;
+            gap: 6px;
+            margin-bottom: 14px;
+        }
+
+        .filter-tab {
+            border: 1px solid #e0e0e0;
+            background: #f8f9fa;
+            color: #555;
+            padding: 5px 10px;
+            border-radius: 50px;
+            font-size: 0.82rem;
+            font-family: inherit;
+            cursor: pointer;
+            display: inline-flex;
+            align-items: center;
+            gap: 5px;
+        }
+
+        .filter-tab.active {
+            background: var(--accent-color);
+            color: white;
+            border-color: var(--accent-color);
+            font-weight: bold;
+        }
+
+        .roster-list {
+            display: flex;
+            flex-direction: column;
+            gap: 8px;
+            max-height: 46vh;
+            overflow-y: auto;
+            padding-right: 4px;
+        }
+
+        .roster-item {
+            display: flex;
+            align-items: center;
+            justify-content: space-between;
+            gap: 10px;
+            background: #f9fafc;
+            padding: 8px 12px;
+            border-radius: 12px;
+            border: 1px solid #eef0f4;
+        }
+
+        .roster-item-left {
+            display: flex;
+            align-items: center;
+            gap: 8px;
+            min-width: 0;
+        }
+
+        .roster-mood-tag {
+            padding: 3px 9px;
+            border-radius: 50px;
+            font-size: 0.8rem;
+            font-weight: bold;
+            color: #333;
+            display: inline-flex;
+            align-items: center;
+            gap: 4px;
+            flex-shrink: 0;
+        }
+
+        .roster-name {
+            font-weight: bold;
+            font-size: 0.96rem;
+            color: #2c2c2c;
+            overflow: hidden;
+            text-overflow: ellipsis;
+            white-space: nowrap;
+        }
+
+        .roster-item-right {
+            display: flex;
+            align-items: center;
+            gap: 8px;
+            flex-shrink: 0;
+            color: #888;
+            font-size: 0.8rem;
+        }
+
+        .btn-remove-entry {
+            border: none;
+            background: transparent;
+            color: #bdbdbd;
+            cursor: pointer;
+            padding: 4px;
+            font-size: 0.9rem;
+        }
+
+        .btn-remove-entry:hover {
+            color: #e53935;
+        }
+
+        .roster-empty {
+            text-align: center;
+            padding: 24px 10px;
+            color: #8a8a8a;
+            font-size: 0.92rem;
+        }
+
+        .roster-footer-note {
+            margin-top: 12px;
+            font-size: 0.82rem;
+            color: #777;
+            text-align: center;
+            background: #f8f9fb;
+            padding: 7px 10px;
+            border-radius: 10px;
         }
 
         /* ==========================================
-           學生手機端 P2P 狀態條
+           學生手機端：精簡狀態與名字輸入
            ========================================== */
         .student-status-panel {
             width: 100%;
-            max-width: 600px;
+            max-width: 560px;
             background: white;
             border-radius: 20px;
-            padding: 16px 20px;
+            padding: 14px 16px;
             box-shadow: var(--card-shadow);
-            margin-bottom: 24px;
+            margin-bottom: 18px;
             text-align: center;
             display: none;
             flex-direction: column;
@@ -325,27 +634,60 @@
             border: 2px solid #ffe4e8;
         }
 
-        .student-delivery-msg {
+        .student-top-row {
+            width: 100%;
+            display: flex;
+            flex-wrap: wrap;
+            align-items: center;
+            justify-content: space-between;
+            gap: 8px;
+        }
+
+        .student-name-row {
+            width: 100%;
+            display: flex;
+            align-items: center;
+            gap: 8px;
+        }
+
+        .student-name-row input {
+            flex: 1;
+            min-width: 0;
+            padding: 9px 12px;
+            border-radius: 12px;
+            border: 2px solid #eceff1;
+            font-family: inherit;
             font-size: 0.95rem;
+            outline: none;
+            transition: border-color 0.2s;
+        }
+
+        .student-name-row input:focus {
+            border-color: var(--accent-color);
+        }
+
+        .student-delivery-msg {
+            font-size: 0.9rem;
             font-weight: bold;
             color: #4a4a4a;
         }
 
-        /* 氣象卡片容器 */
+        /* ==========================================
+           氣象卡片容器
+           ========================================== */
         .weather-container {
             display: grid;
-            grid-template-columns: repeat(auto-fit, minmax(180px, 1fr));
-            gap: 20px;
+            grid-template-columns: repeat(5, 1fr);
+            gap: 16px;
             width: 100%;
-            max-width: 1100px;
-            margin-bottom: 40px;
+            max-width: 1080px;
+            margin-bottom: 28px;
         }
 
-        /* 氣象卡片基礎樣式 */
         .mood-card {
             background: white;
-            border-radius: 24px;
-            padding: 25px 15px;
+            border-radius: 22px;
+            padding: 22px 14px;
             text-align: center;
             box-shadow: var(--card-shadow);
             transition: all 0.3s cubic-bezier(0.175, 0.885, 0.32, 1.275);
@@ -356,25 +698,24 @@
         }
 
         .mood-card:hover {
-            transform: translateY(-8px);
+            transform: translateY(-6px);
             box-shadow: var(--card-hover-shadow);
         }
 
         .mood-card.active {
-            border-color: #ff6b81;
+            border-color: var(--accent-color);
             background-color: #fff9fa;
         }
 
-        /* 手勢標籤與 Font Awesome 天氣圖標 */
         .finger-badge {
             position: absolute;
-            top: 15px;
-            left: 15px;
-            background: #ff6b81;
+            top: 12px;
+            left: 12px;
+            background: var(--accent-color);
             color: white;
             font-weight: bold;
-            font-size: 1rem;
-            padding: 5px 10px;
+            font-size: 0.95rem;
+            padding: 4px 9px;
             border-radius: 20px;
             display: flex;
             align-items: center;
@@ -382,11 +723,10 @@
             box-shadow: 0 4px 10px rgba(255, 107, 129, 0.3);
         }
 
-        /* Q版角色插圖容器 */
         .avatar-box {
-            width: 120px;
-            height: 120px;
-            margin: 15px auto;
+            width: 110px;
+            height: 110px;
+            margin: 12px auto 8px auto;
             position: relative;
         }
 
@@ -396,102 +736,120 @@
         }
 
         .mood-title {
-            font-size: 1.4rem;
+            font-size: 1.3rem;
             font-weight: bold;
-            margin: 10px 0 5px 0;
+            margin: 8px 0 4px 0;
             color: #2c2c2c;
         }
 
         .mood-desc {
-            font-size: 0.9rem;
+            font-size: 0.86rem;
             color: #8a8a8a;
             margin: 0;
-            line-height: 1.4;
+            line-height: 1.35;
         }
 
         /* 底部互動看板 */
         .dashboard {
             width: 100%;
-            max-width: 600px;
+            max-width: 640px;
             background: white;
-            padding: 25px;
-            border-radius: 24px;
+            padding: 20px 22px;
+            border-radius: 22px;
             box-shadow: var(--card-shadow);
             text-align: center;
-            margin-bottom: 30px;
+            margin-bottom: 22px;
         }
 
         .dashboard h2 {
-            margin-top: 0;
-            color: #ff6b81;
-            font-size: 1.5rem;
+            margin: 0 0 8px 0;
+            color: var(--accent-color);
+            font-size: 1.35rem;
         }
 
         .dashboard h2 i {
-            margin-right: 8px;
+            margin-right: 6px;
         }
 
         .feedback-text {
-            font-size: 1.2rem;
+            font-size: 1.08rem;
             color: #4a4a4a;
-            min-height: 60px;
+            min-height: 48px;
             display: flex;
             align-items: center;
             justify-content: center;
             font-weight: bold;
+            line-height: 1.5;
             transition: opacity 0.2s;
         }
 
-        /* 課堂投票統計 (適合白板教學) */
+        .feedback-text i {
+            margin-right: 6px;
+            font-size: 1.25rem;
+            vertical-align: middle;
+        }
+
+        /* 課堂投票統計 (僅顯示人數，可點開看是誰) */
         .stats-panel {
             width: 100%;
-            max-width: 600px;
+            max-width: 640px;
             background: #fff;
-            padding: 25px;
-            border-radius: 24px;
+            padding: 20px 22px;
+            border-radius: 22px;
             box-shadow: var(--card-shadow);
-            margin-bottom: 50px;
+            margin-bottom: 40px;
         }
 
         .stats-panel h3 {
-            margin-top: 0;
-            margin-bottom: 6px;
+            margin: 0 0 4px 0;
             text-align: center;
             color: #333;
+            font-size: 1.25rem;
         }
 
         .stats-panel h3 i {
-            margin-right: 8px;
+            margin-right: 6px;
+            color: var(--accent-color);
         }
 
         .stats-summary {
             text-align: center;
-            font-size: 0.9rem;
+            font-size: 0.86rem;
             color: #888;
-            margin-bottom: 18px;
+            margin-bottom: 14px;
         }
 
         .stat-row {
             display: flex;
             align-items: center;
-            margin-bottom: 12px;
+            margin-bottom: 8px;
+            padding: 5px 8px;
+            border-radius: 12px;
+            cursor: pointer;
+            transition: background 0.18s;
+        }
+
+        .stat-row:hover {
+            background: #fff7f8;
         }
 
         .stat-label {
-            width: 110px;
+            width: 106px;
             font-weight: bold;
             display: flex;
             align-items: center;
             gap: 6px;
+            flex-shrink: 0;
+            font-size: 0.95rem;
         }
 
         .progress-bar-bg {
             flex-grow: 1;
             background: #eee;
-            height: 16px;
+            height: 15px;
             border-radius: 10px;
             overflow: hidden;
-            margin: 0 15px;
+            margin: 0 10px;
         }
 
         .progress-bar-fill {
@@ -501,34 +859,36 @@
             transition: width 0.4s ease;
         }
 
-        .btn-reset {
-            display: block;
-            margin: 20px auto 0 auto;
-            background: #ff6b81;
-            color: white;
-            border: none;
-            padding: 10px 20px;
-            border-radius: 50px;
-            font-size: 1rem;
-            cursor: pointer;
-            font-family: inherit;
-            box-shadow: 0 4px 10px rgba(255, 107, 129, 0.2);
-            transition: transform 0.2s;
+        .stat-count {
+            min-width: 44px;
+            text-align: right;
+            font-weight: bold;
+            font-size: 0.95rem;
         }
 
-        .btn-reset i {
-            margin-right: 6px;
+        .stat-eye-hint {
+            margin-left: 8px;
+            color: #bbb;
+            font-size: 0.82rem;
         }
 
-        .btn-reset:hover {
-            transform: scale(1.05);
+        .stat-row:hover .stat-eye-hint {
+            color: var(--accent-color);
+        }
+
+        .stats-actions {
+            display: flex;
+            flex-wrap: wrap;
+            justify-content: center;
+            gap: 8px;
+            margin-top: 16px;
         }
 
         /* 頁尾版權與 FB 連結樣式 */
         footer {
             width: 100%;
             text-align: center;
-            padding: 20px 0;
+            padding: 16px 0;
             border-top: 1px solid rgba(0, 0, 0, 0.05);
             margin-top: auto;
         }
@@ -540,8 +900,8 @@
             color: #1877f2;
             text-decoration: none;
             font-weight: bold;
-            font-size: 1.1rem;
-            margin-bottom: 10px;
+            font-size: 1.05rem;
+            margin-bottom: 8px;
             transition: transform 0.2s;
         }
 
@@ -550,19 +910,19 @@
         }
 
         .copyright {
-            font-size: 0.9rem;
+            font-size: 0.86rem;
             color: #8a8a8a;
-            margin: 5px 0 0 0;
+            margin: 4px 0 0 0;
         }
 
         /* 吉祥物樣式：懸停時會霓虹彩色發光與抖動，且可拖曳 */
         #mascot-container {
             position: fixed;
-            bottom: 20px;
-            left: 20px;
+            bottom: 18px;
+            left: 18px;
             z-index: 1000;
-            width: 120px;
-            height: 120px;
+            width: 105px;
+            height: 105px;
             cursor: grab;
             user-select: none;
             -webkit-user-drag: none;
@@ -572,15 +932,13 @@
         #mascot-container img {
             width: 100%;
             height: 100%;
-            pointer-events: none; /* 防止拖曳圖片本身時發生瀏覽器預設行為 */
+            pointer-events: none;
         }
 
-        /* 吉祥物懸停特效：霓虹彩色發光 (Neon Glow) + 抖動 (Shake) */
         #mascot-container:hover {
             animation: shake 0.3s infinite, neonGlow 2.5s linear infinite;
         }
 
-        /* 抖動動畫 */
         @keyframes shake {
             0% { transform: translate(0, 0) rotate(0deg); }
             10% { transform: translate(-3px, -2px) rotate(-1.5deg); }
@@ -595,7 +953,6 @@
             100% { transform: translate(0, 0) rotate(0deg); }
         }
 
-        /* 霓虹發光動畫 */
         @keyframes neonGlow {
             0% { filter: drop-shadow(0 0 8px #ff007f) drop-shadow(0 0 20px #ff007f); }
             20% { filter: drop-shadow(0 0 8px #00f0ff) drop-shadow(0 0 20px #00f0ff); }
@@ -612,20 +969,109 @@
         .color-foggy { background: #cfd8dc; }
         .color-turning { background: #ffb74d; }
 
+        /* ==========================================
+           響應式設計 (平板 / 手機)
+           ========================================== */
+        @media (max-width: 960px) {
+            .weather-container {
+                grid-template-columns: repeat(3, 1fr);
+                gap: 14px;
+            }
+        }
+
         @media (max-width: 600px) {
+            body {
+                padding: 12px 12px 84px 12px;
+            }
+            header {
+                margin-bottom: 14px;
+            }
             header h1 {
-                font-size: 1.65rem;
+                font-size: 1.5rem;
             }
-            .p2p-host-panel {
-                justify-content: center;
-                text-align: center;
+            header p {
+                font-size: 0.9rem;
             }
-            .p2p-header-row, .p2p-metrics, .p2p-actions {
-                justify-content: center;
+            .weather-container {
+                grid-template-columns: repeat(2, 1fr);
+                gap: 10px;
+                margin-bottom: 18px;
             }
-            #mascot-container {
+            .mood-card {
+                padding: 16px 8px;
+                border-radius: 18px;
+            }
+            .mood-card:last-child {
+                grid-column: 1 / -1;
+                width: calc(50% - 5px);
+                justify-self: center;
+            }
+            .finger-badge {
+                top: 8px;
+                left: 8px;
+                font-size: 0.82rem;
+                padding: 3px 8px;
+            }
+            .avatar-box {
                 width: 80px;
                 height: 80px;
+                margin: 10px auto 6px auto;
+            }
+            .mood-title {
+                font-size: 1.12rem;
+            }
+            .mood-desc {
+                font-size: 0.78rem;
+            }
+            .dashboard, .stats-panel {
+                padding: 16px 14px;
+                border-radius: 18px;
+            }
+            .dashboard h2, .stats-panel h3 {
+                font-size: 1.18rem;
+            }
+            .feedback-text {
+                font-size: 0.96rem;
+            }
+            .stat-label {
+                width: 88px;
+                font-size: 0.84rem;
+            }
+            .progress-bar-bg {
+                margin: 0 8px;
+                height: 13px;
+            }
+            .stat-count {
+                min-width: 38px;
+                font-size: 0.84rem;
+            }
+            .scan-floating-panel {
+                right: 12px;
+                bottom: 80px;
+                width: calc(100vw - 24px);
+                max-width: 280px;
+            }
+            .scan-floating-panel.large-qr {
+                width: calc(100vw - 24px);
+                max-width: 310px;
+            }
+            .fab-container {
+                bottom: 14px;
+                right: 14px;
+            }
+            #scan-fab {
+                width: 56px;
+                height: 56px;
+            }
+            #scan-fab i {
+                font-size: 1.25rem;
+            }
+            #scan-fab .fab-label {
+                font-size: 0.6rem;
+            }
+            #mascot-container {
+                width: 68px;
+                height: 68px;
                 bottom: 12px;
                 left: 12px;
             }
@@ -639,93 +1085,115 @@
         <img src="image/LiyuChillGuy.svg" alt="LiyuChillGuy">
     </div>
 
-    <header>
-        <!-- Font Awesome 標題圖標 -->
-        <h1><i class="fa-solid fa-cloud-sun-rain"></i> 神麼心情氣象臺系統</h1>
-        <p id="header-subtitle">比出你的手指，或掃描 QR Code 告訴老師你今天的狀態吧！</p>
-    </header>
-
-    <!-- 老師端大屏：P2P QR Code 掃碼控制台 -->
-    <section class="p2p-host-panel" id="teacher-p2p-panel">
-        <div class="qr-wrapper">
-            <div id="qrcode-box" onclick="openQrModal()" title="點擊放大投影 QR Code"></div>
-            <span style="font-size: 0.82rem; color: #888;"><i class="fa-solid fa-magnifying-glass-plus"></i> 點擊 QR Code 可放大</span>
+    <!-- 老師端右下角懸浮球：平時收起，點擊切換開啟/收起浮動掃碼小卡 -->
+    <div class="fab-container" id="teacher-fab-container">
+        <div class="fab-toast" id="fab-toast">
+            <i class="fa-solid fa-bell"></i>
+            <span id="fab-toast-text">收到新回報</span>
         </div>
+        <button id="scan-fab" onclick="toggleScanPanel()" title="開啟 / 收起掃碼小卡">
+            <i class="fa-solid fa-qrcode"></i>
+            <span class="fab-label">掃碼</span>
+            <span class="fab-badge" id="fab-badge-count">0</span>
+        </button>
+    </div>
 
-        <div class="p2p-info-col">
-            <div class="p2p-header-row">
-                <h2 class="p2p-title"><i class="fa-solid fa-qrcode"></i> P2P 掃碼收齊心情</h2>
-                <span class="status-badge status-connecting" id="host-status-badge">
-                    <i class="fa-solid fa-spinner fa-spin"></i> 正在開啟 P2P 接收通道...
-                </span>
-            </div>
-
-            <div class="privacy-note">
-                <i class="fa-solid fa-shield-halved"></i>
-                <strong>點對點安全傳輸：</strong>學生掃碼後，作答結果透過 WebRTC P2P 直接寫入本台老師大屏瀏覽器，<strong>不會上傳或留存於任何其他伺服器</strong>。
-            </div>
-
-            <div class="p2p-metrics">
-                <span class="metric-chip"><i class="fa-solid fa-key"></i> 房間代碼：<span id="host-room-id">--</span></span>
-                <span class="metric-chip"><i class="fa-solid fa-mobile-screen-button"></i> 連線裝置：<span id="connected-count">0</span> 台</span>
-                <span class="metric-chip"><i class="fa-solid fa-user-check"></i> 掃碼已填寫：<span id="p2p-vote-count">0</span> 人</span>
-            </div>
-
-            <div class="live-toast" id="live-toast"></div>
-
-            <div class="p2p-actions">
-                <button class="btn-p2p" onclick="openQrModal()">
-                    <i class="fa-solid fa-expand"></i> 放大投影 QR Code
-                </button>
-                <button class="btn-p2p secondary" onclick="copyShareUrl()">
-                    <i class="fa-regular fa-copy"></i> 複製填寫連結
-                </button>
-                <button class="btn-p2p secondary" onclick="recreateHostRoom()">
-                    <i class="fa-solid fa-arrows-rotate"></i> 更換房間代碼
-                </button>
-            </div>
-        </div>
-
-        <!-- 若以 file:// 本機開啟時顯示提醒 -->
-        <div class="file-warning" id="file-protocol-warning" style="display: none;">
-            <strong><i class="fa-solid fa-triangle-exclamation"></i> 偵測到目前以本機檔案 (file://) 開啟：</strong>
-            手機無法直接掃描電腦本機的 <code>file://</code> 路徑。請將此檔案放上網頁伺服器（如 GitHub Pages 或區網伺服器）後開啟，或在下方貼上您的線上網址以更新 QR Code：
-            <div class="file-warning-input-row">
-                <input type="url" id="custom-base-url" placeholder="例如：https://yourname.github.io/mood/index.html">
-                <button class="btn-p2p" onclick="applyCustomBaseUrl()">更新 QR Code</button>
-            </div>
-        </div>
-    </section>
-
-    <!-- 放大投影 QR Code Modal -->
-    <div class="qr-modal-overlay" id="qr-modal" onclick="closeQrModal(event)">
-        <div class="qr-modal-card" onclick="event.stopPropagation()">
-            <h2 style="margin: 0 0 6px 0; color: #ff6b81;"><i class="fa-solid fa-qrcode"></i> 掃描回報今日心情</h2>
-            <p style="margin: 0; color: #777; font-size: 0.95rem;">資料採 P2P 直傳老師大屏，不會傳至其他地方</p>
-            <div id="qrcode-large"></div>
-            <div style="font-weight: bold; color: #555; margin-bottom: 16px;">房間代碼：<span id="modal-room-id">--</span></div>
-            <button class="btn-p2p" onclick="closeQrModal()" style="margin: 0 auto;">
-                <i class="fa-solid fa-xmark"></i> 關閉放大視窗
+    <!-- 老師端：不遮擋主畫面的浮動掃碼小卡（可拖曳移動位置） -->
+    <aside class="scan-floating-panel" id="scan-floating-panel">
+        <div class="scan-panel-header" id="scan-panel-drag-handle" title="可按住拖曳移動位置">
+            <span class="scan-panel-title"><i class="fa-solid fa-qrcode"></i> 掃碼回報</span>
+            <span class="status-badge status-connecting" id="host-status-badge">
+                <i class="fa-solid fa-spinner fa-spin"></i> 準備中
+            </span>
+            <button class="scan-panel-close" onclick="closeScanPanel()" title="收起">
+                <i class="fa-solid fa-xmark"></i>
             </button>
+        </div>
+
+        <div id="qrcode-box" onclick="toggleQrSize()" title="點擊放大 / 縮小"></div>
+
+        <div class="compact-metrics">
+            <span class="metric-chip" title="房間代碼"><i class="fa-solid fa-key"></i> <span id="host-room-id">--</span></span>
+            <span class="metric-chip" title="連線裝置數"><i class="fa-solid fa-mobile-screen-button"></i> <span id="connected-count">0</span> 臺</span>
+            <span class="metric-chip" title="已填寫人數"><i class="fa-solid fa-user-check"></i> <span id="scan-vote-count">0</span> 人</span>
+        </div>
+
+        <div class="compact-privacy">
+            <i class="fa-solid fa-shield-halved"></i>
+            <span>資料僅留存本臺大屏，不傳至他處</span>
+        </div>
+
+        <div class="modal-toast" id="modal-toast"></div>
+
+        <div class="compact-actions">
+            <button class="btn-mini primary" id="btn-toggle-qr-size" onclick="toggleQrSize()">
+                <i class="fa-solid fa-expand"></i> 放大
+            </button>
+            <button class="btn-mini" onclick="openRosterModal(0)">
+                <i class="fa-solid fa-users"></i> 名單
+            </button>
+            <button class="btn-mini" onclick="copyShareUrl()">
+                <i class="fa-regular fa-copy"></i> 複製連結
+            </button>
+            <button class="btn-mini" onclick="recreateHostRoom()">
+                <i class="fa-solid fa-arrows-rotate"></i> 換代碼
+            </button>
+        </div>
+
+        <!-- 若以 file:// 本機開啟時顯示精簡提醒 -->
+        <div class="file-warning" id="file-protocol-warning" style="display: none;">
+            <i class="fa-solid fa-triangle-exclamation"></i> 本機檔案無法直接掃碼，請貼上部署網址：
+            <div class="file-warning-input-row">
+                <input type="url" id="custom-base-url" placeholder="https://...">
+                <button class="btn-mini primary" onclick="applyCustomBaseUrl()">套用</button>
+            </div>
+        </div>
+    </aside>
+
+    <!-- 老師端：班級作答名單檢視彈窗 -->
+    <div class="modal-overlay" id="roster-modal" onclick="closeRosterModal()">
+        <div class="modal-card" onclick="event.stopPropagation()">
+            <div class="modal-header">
+                <h2 class="modal-title"><i class="fa-solid fa-users"></i> 作答名單</h2>
+                <button class="modal-close-btn" onclick="closeRosterModal()" title="關閉">
+                    <i class="fa-solid fa-xmark"></i>
+                </button>
+            </div>
+
+            <div class="roster-filter-tabs" id="roster-filter-tabs"></div>
+            <div class="roster-list" id="roster-list"></div>
+            <div class="roster-footer-note" id="roster-footer-note"></div>
         </div>
     </div>
 
-    <!-- 學生手機端：P2P 連線與傳送狀態提示 -->
-    <section class="student-status-panel" id="student-p2p-panel">
-        <span class="status-badge status-connecting" id="student-status-badge">
-            <i class="fa-solid fa-spinner fa-spin"></i> 正在透過 P2P 連線至老師大屏...
-        </span>
+    <header>
+        <h1><i class="fa-solid fa-cloud-sun-rain"></i> 神麼心情氣象臺系統</h1>
+        <p id="header-subtitle">比出手勢或掃描右下角 QR Code，分享今天的心情吧！</p>
+    </header>
+
+    <!-- 學生手機端：精簡名字輸入與傳送狀態面板 -->
+    <section class="student-status-panel" id="student-panel">
+        <div class="student-top-row">
+            <span class="status-badge status-connecting" id="student-status-badge">
+                <i class="fa-solid fa-spinner fa-spin"></i> 連線中
+            </span>
+            <button class="btn-mini" onclick="switchStudentIdentity()" title="多人共用同一臺裝置時可切換">
+                <i class="fa-solid fa-user-plus"></i> 換下一位
+            </button>
+        </div>
+
+        <div class="student-name-row">
+            <i class="fa-solid fa-id-card" style="color:var(--accent-color); font-size:1.1rem;"></i>
+            <input type="text" id="student-name-input" maxlength="20" placeholder="輸入名字或座號（選填，預設匿名）">
+        </div>
+
         <div class="student-delivery-msg" id="student-delivery-msg">
-            請點選下方心情卡片，你的回答將直接傳送至老師大屏！
+            <i class="fa-solid fa-hand-pointer"></i> 點選下方卡片，直接送達老師大屏
         </div>
-        <div style="display: flex; gap: 10px; flex-wrap: wrap; justify-content: center;">
-            <button class="btn-p2p secondary" id="btn-student-reconnect" onclick="reconnectToHost()" style="display: none;">
-                <i class="fa-solid fa-rotate-right"></i> 重新連線
-            </button>
-            <button class="btn-p2p secondary" onclick="switchStudentIdentity()" title="若多人共用同一台平板/手機時可點此切換">
-                <i class="fa-solid fa-user-plus"></i> 換下一位同學填寫
-            </button>
-        </div>
+
+        <button class="btn-pill secondary" id="btn-student-reconnect" onclick="reconnectToHost()" style="display: none;">
+            <i class="fa-solid fa-rotate-right"></i> 重新連線
+        </button>
     </section>
 
     <div class="weather-container">
@@ -735,23 +1203,16 @@
             <div class="finger-badge"><i class="fa-solid fa-sun"></i> 1</div>
             <div class="avatar-box">
                 <svg viewBox="0 0 100 100">
-                    <!-- 背景太陽 -->
                     <circle cx="85" cy="20" r="12" fill="#ffb74d"/>
                     <path d="M 85 5 L 85 0 M 85 35 L 85 40 M 70 20 L 65 20 M 100 20 L 105 20" stroke="#ffb74d" stroke-width="2"/>
-                    <!-- Q版臉部 -->
                     <circle cx="50" cy="55" r="28" fill="#ffe0b2"/>
-                    <!-- 灰色衣服 -->
                     <path d="M 30 83 Q 50 78 70 83 L 70 100 L 30 100 Z" fill="#b0bec5"/>
                     <text x="50" y="93" font-size="6" fill="#455a64" text-anchor="middle" font-weight="bold">GMS</text>
-                    <!-- 深色斜瀏海長髮 -->
                     <path d="M 22 55 Q 22 25 50 25 Q 78 25 78 55 Q 78 85 75 85 Q 72 40 50 35 Q 25 40 25 85" fill="#212121"/>
-                    <!-- 開心大眼睛 -->
                     <path d="M 38 52 Q 42 47 46 52" stroke="#212121" stroke-width="3" fill="none" stroke-linecap="round"/>
                     <path d="M 54 52 Q 58 47 62 52" stroke="#212121" stroke-width="3" fill="none" stroke-linecap="round"/>
-                    <!-- 腮紅 -->
                     <circle cx="33" cy="62" r="4" fill="#ff8a80" opacity="0.8"/>
                     <circle cx="67" cy="62" r="4" fill="#ff8a80" opacity="0.8"/>
-                    <!-- 燦爛笑容 -->
                     <path d="M 46 65 Q 50 70 54 65" stroke="#212121" stroke-width="2.5" fill="none" stroke-linecap="round"/>
                 </svg>
             </div>
@@ -764,21 +1225,14 @@
             <div class="finger-badge"><i class="fa-solid fa-cloud"></i> 2</div>
             <div class="avatar-box">
                 <svg viewBox="0 0 100 100">
-                    <!-- 背景雲朵 -->
                     <path d="M 70 25 Q 75 15 85 20 Q 95 20 93 30 Q 85 35 70 30 Z" fill="#cfd8dc"/>
-                    <!-- Q版臉部 -->
                     <circle cx="50" cy="55" r="28" fill="#ffe0b2"/>
-                    <!-- 灰色衣服 -->
                     <path d="M 30 83 Q 50 78 70 83 L 70 100 L 30 100 Z" fill="#b0bec5"/>
                     <text x="50" y="93" font-size="6" fill="#455a64" text-anchor="middle" font-weight="bold">GMS</text>
-                    <!-- 深色斜瀏海長髮 -->
                     <path d="M 22 55 Q 22 25 50 25 Q 78 25 78 55 Q 78 85 75 85 Q 72 40 50 35 Q 25 40 25 85" fill="#212121"/>
-                    <!-- 溫和眼睛 -->
                     <circle cx="42" cy="52" r="2.5" fill="#212121"/>
                     <circle cx="58" cy="52" r="2.5" fill="#212121"/>
-                    <!-- 微妙一字嘴 -->
                     <line x1="46" y1="64" x2="54" y2="64" stroke="#212121" stroke-width="2.5" stroke-linecap="round"/>
-                    <!-- 輕微腮紅 -->
                     <circle cx="33" cy="62" r="3" fill="#ff8a80" opacity="0.5"/>
                     <circle cx="67" cy="62" r="3" fill="#ff8a80" opacity="0.5"/>
                 </svg>
@@ -792,22 +1246,15 @@
             <div class="finger-badge"><i class="fa-solid fa-cloud-showers-heavy"></i> 3</div>
             <div class="avatar-box">
                 <svg viewBox="0 0 100 100">
-                    <!-- 藍色雨滴 -->
                     <path d="M 80 15 Q 82 23 80 25 Q 78 23 80 15 Z" fill="#4fc3f7"/>
                     <path d="M 15 35 Q 17 43 15 45 Q 13 43 15 35 Z" fill="#4fc3f7"/>
-                    <!-- Q版臉部 -->
                     <circle cx="50" cy="55" r="28" fill="#ffe0b2"/>
-                    <!-- 灰色衣服 -->
                     <path d="M 30 83 Q 50 78 70 83 L 70 100 L 30 100 Z" fill="#b0bec5"/>
                     <text x="50" y="93" font-size="6" fill="#455a64" text-anchor="middle" font-weight="bold">GMS</text>
-                    <!-- 深色斜瀏海長髮 -->
                     <path d="M 22 55 Q 22 25 50 25 Q 78 25 78 55 Q 78 85 75 85 Q 72 40 50 35 Q 25 40 25 85" fill="#212121"/>
-                    <!-- 哭哭八字眼 -->
                     <path d="M 38 50 L 44 54" stroke="#212121" stroke-width="3" stroke-linecap="round"/>
                     <path d="M 62 50 L 56 54" stroke="#212121" stroke-width="3" stroke-linecap="round"/>
-                    <!-- 臉上眼淚 -->
                     <path d="M 43 56 Q 44 60 42 61" stroke="#29b6f6" stroke-width="2" fill="none"/>
-                    <!-- 難過撇嘴 -->
                     <path d="M 46 67 Q 50 62 54 67" stroke="#212121" stroke-width="2.5" fill="none" stroke-linecap="round"/>
                 </svg>
             </div>
@@ -820,21 +1267,14 @@
             <div class="finger-badge"><i class="fa-solid fa-smog"></i> 4</div>
             <div class="avatar-box">
                 <svg viewBox="0 0 100 100">
-                    <!-- 霧氣線條 -->
                     <path d="M 10 25 L 30 25 M 75 25 L 95 25" stroke="#cfd8dc" stroke-width="3" stroke-linecap="round"/>
-                    <!-- Q版臉部 -->
                     <circle cx="50" cy="55" r="28" fill="#ffe0b2"/>
-                    <!-- 灰色衣服 -->
                     <path d="M 30 83 Q 50 78 70 83 L 70 100 L 30 100 Z" fill="#b0bec5"/>
                     <text x="50" y="93" font-size="6" fill="#455a64" text-anchor="middle" font-weight="bold">GMS</text>
-                    <!-- 深色斜瀏海長髮 -->
                     <path d="M 22 55 Q 22 25 50 25 Q 78 25 78 55 Q 78 85 75 85 Q 72 40 50 35 Q 25 40 25 85" fill="#212121"/>
-                    <!-- 圈圈眼 (表示糊塗、想睡) -->
                     <circle cx="42" cy="52" r="4" stroke="#212121" stroke-width="2" fill="none"/>
                     <circle cx="58" cy="52" r="4" stroke="#212121" stroke-width="2" fill="none"/>
-                    <!-- 歪斜、波浪嘴 -->
                     <path d="M 45 65 Q 47 62 50 65 T 55 65" stroke="#212121" stroke-width="2.5" fill="none" stroke-linecap="round"/>
-                    <!-- 問號 -->
                     <text x="82" y="38" font-size="14" fill="#ffb74d" font-weight="bold">?</text>
                 </svg>
             </div>
@@ -847,22 +1287,15 @@
             <div class="finger-badge"><i class="fa-solid fa-cloud-sun"></i> 5</div>
             <div class="avatar-box">
                 <svg viewBox="0 0 100 100">
-                    <!-- 雲朵後面藏太陽 -->
                     <circle cx="73" cy="20" r="10" fill="#ffb74d"/>
                     <path d="M 65 28 Q 70 20 80 23 Q 90 23 88 32 Q 80 35 65 32 Z" fill="#eceff1"/>
-                    <!-- Q版臉部 -->
                     <circle cx="50" cy="55" r="28" fill="#ffe0b2"/>
-                    <!-- 灰色衣服 -->
                     <path d="M 30 83 Q 50 78 70 83 L 70 100 L 30 100 Z" fill="#b0bec5"/>
                     <text x="50" y="93" font-size="6" fill="#455a64" text-anchor="middle" font-weight="bold">GMS</text>
-                    <!-- 深色斜瀏海長髮 -->
                     <path d="M 22 55 Q 22 25 50 25 Q 78 25 78 55 Q 78 85 75 85 Q 72 40 50 35 Q 25 40 25 85" fill="#212121"/>
-                    <!-- 眨一隻眼（充滿希望） -->
                     <circle cx="42" cy="52" r="2.5" fill="#212121"/>
                     <path d="M 54 52 Q 58 48 62 52" stroke="#212121" stroke-width="3" fill="none" stroke-linecap="round"/>
-                    <!-- 溫暖微調笑容 -->
                     <path d="M 46 64 Q 50 68 54 64" stroke="#212121" stroke-width="2.5" fill="none" stroke-linecap="round"/>
-                    <!-- 腮紅 -->
                     <circle cx="33" cy="62" r="3.5" fill="#ff8a80" opacity="0.8"/>
                     <circle cx="67" cy="62" r="3.5" fill="#ff8a80" opacity="0.8"/>
                 </svg>
@@ -877,55 +1310,71 @@
     <div class="dashboard">
         <h2><i class="fa-solid fa-wand-magic-sparkles"></i> 老師的溫馨指引</h2>
         <div class="feedback-text" id="feedback-content">
-            點擊上方的氣象卡，看看心情天氣神老師想對你說什麼吧！
+            <span>點選上方氣象卡，看看老師想對你說什麼吧！</span>
         </div>
     </div>
 
-    <!-- 班級今日心情統計 (僅老師端大屏顯示) -->
+    <!-- 班級今日心情統計 (僅顯示人數，可點開看是誰) -->
     <div class="stats-panel" id="stats-panel">
-        <h3><i class="fa-solid fa-chart-column"></i> 今日班級心情累計統計</h3>
-        <div class="stats-summary" id="stats-summary">總計 0 人（掃碼 0 人 / 大屏點擊 0 次）</div>
+        <h3><i class="fa-solid fa-chart-column"></i> 今日班級心情統計</h3>
+        <div class="stats-summary" id="stats-summary">總計 0 人（掃碼 0 / 點擊 0）</div>
         <div id="stats-container">
-            <div class="stat-row">
-                <span class="stat-label"><i class="fa-solid fa-sun"></i> 1指 晴天</span>
+            <div class="stat-row" onclick="openRosterModal(1)" title="點開查看名單">
+                <span class="stat-label"><i class="fa-solid fa-sun" style="color:#ffb300;"></i> 1指 晴天</span>
                 <div class="progress-bar-bg"><div class="progress-bar-fill color-sunny" id="bar-1"></div></div>
-                <span id="count-1">0 人</span>
+                <span class="stat-count" id="count-1">0 人</span>
+                <i class="fa-solid fa-eye stat-eye-hint"></i>
             </div>
-            <div class="stat-row">
-                <span class="stat-label"><i class="fa-solid fa-cloud"></i> 2指 多雲</span>
+            <div class="stat-row" onclick="openRosterModal(2)" title="點開查看名單">
+                <span class="stat-label"><i class="fa-solid fa-cloud" style="color:#90a4ae;"></i> 2指 多雲</span>
                 <div class="progress-bar-bg"><div class="progress-bar-fill color-cloudy" id="bar-2"></div></div>
-                <span id="count-2">0 人</span>
+                <span class="stat-count" id="count-2">0 人</span>
+                <i class="fa-solid fa-eye stat-eye-hint"></i>
             </div>
-            <div class="stat-row">
-                <span class="stat-label"><i class="fa-solid fa-cloud-showers-heavy"></i> 3指 陣雨</span>
+            <div class="stat-row" onclick="openRosterModal(3)" title="點開查看名單">
+                <span class="stat-label"><i class="fa-solid fa-cloud-showers-heavy" style="color:#4fc3f7;"></i> 3指 陣雨</span>
                 <div class="progress-bar-bg"><div class="progress-bar-fill color-rainy" id="bar-3"></div></div>
-                <span id="count-3">0 人</span>
+                <span class="stat-count" id="count-3">0 人</span>
+                <i class="fa-solid fa-eye stat-eye-hint"></i>
             </div>
-            <div class="stat-row">
-                <span class="stat-label"><i class="fa-solid fa-smog"></i> 4指 起霧</span>
+            <div class="stat-row" onclick="openRosterModal(4)" title="點開查看名單">
+                <span class="stat-label"><i class="fa-solid fa-smog" style="color:#b0bec5;"></i> 4指 起霧</span>
                 <div class="progress-bar-bg"><div class="progress-bar-fill color-foggy" id="bar-4"></div></div>
-                <span id="count-4">0 人</span>
+                <span class="stat-count" id="count-4">0 人</span>
+                <i class="fa-solid fa-eye stat-eye-hint"></i>
             </div>
-            <div class="stat-row">
-                <span class="stat-label"><i class="fa-solid fa-cloud-sun"></i> 5指 轉晴</span>
+            <div class="stat-row" onclick="openRosterModal(5)" title="點開查看名單">
+                <span class="stat-label"><i class="fa-solid fa-cloud-sun" style="color:#ffa726;"></i> 5指 轉晴</span>
                 <div class="progress-bar-bg"><div class="progress-bar-fill color-turning" id="bar-5"></div></div>
-                <span id="count-5">0 人</span>
+                <span class="stat-count" id="count-5">0 人</span>
+                <i class="fa-solid fa-eye stat-eye-hint"></i>
             </div>
         </div>
-        <button class="btn-reset" onclick="resetStats()">
-            <i class="fa-solid fa-rotate-right"></i> 重置統計數據
-        </button>
+
+        <div class="stats-actions">
+            <button class="btn-pill outline" onclick="openRosterModal(0)">
+                <i class="fa-solid fa-users"></i> 名單
+            </button>
+            <button class="btn-pill secondary" onclick="exportJson()">
+                <i class="fa-solid fa-file-export"></i> 匯出 JSON
+            </button>
+            <button class="btn-pill secondary" onclick="triggerImportJson()">
+                <i class="fa-solid fa-file-import"></i> 匯入 JSON
+            </button>
+            <button class="btn-pill" onclick="resetStats()">
+                <i class="fa-solid fa-rotate-right"></i> 重置
+            </button>
+            <input type="file" id="json-import-input" accept=".json,application/json" style="display: none;" onchange="handleImportJson(event)">
+        </div>
     </div>
 
     <!-- 頁尾設計 -->
     <footer>
-        <!-- FB 粉絲專頁圖標連結 -->
         <div>
             <a href="https://www.facebook.com/happyliyuchilltiger/" target="_blank" class="fb-link" title="前往粉絲專頁">
                 <i class="fa-brands fa-facebook"></i> 快樂鯉魚秋老虎
             </a>
         </div>
-        <!-- 版權文字 -->
         <p class="copyright">Copyright &copy; Liyuchiutiger Gongminshen</p>
     </footer>
 
@@ -933,19 +1382,26 @@
         // ==========================================
         // 基礎資料與模式判斷 (老師端大屏 vs 學生掃碼端)
         // ==========================================
+        const moodMeta = {
+            1: { name: '晴天', icon: 'fa-sun', color: '#ffb300', bg: '#fff8e1' },
+            2: { name: '多雲', icon: 'fa-cloud', color: '#78909c', bg: '#eceff1' },
+            3: { name: '陣雨', icon: 'fa-cloud-showers-heavy', color: '#039be5', bg: '#e1f5fe' },
+            4: { name: '起霧', icon: 'fa-smog', color: '#90a4ae', bg: '#f5f7f8' },
+            5: { name: '多雲轉晴', icon: 'fa-cloud-sun', color: '#fb8c00', bg: '#fff3e0' }
+        };
+
         const messages = {
-            1: "☀️ 太棒了！今天你就像一顆小太陽，充滿朝氣！讓我們一起帶著這股活力，快快樂樂地學習吧！",
-            2: "☁️ 狀態很平穩呢！這樣不疾不徐的步調非常棒。深呼吸一下，今天我們穩紮穩打地前進！",
-            3: "🌧️ 哎呀，天空下起雨來了。沒關係，老師在這裡陪著你。如果需要聊聊或休息一下，隨時舉手喔！",
-            4: "🌫️ 腦袋好像有點起霧、暈乎乎的對不對？我們先動一動肩膀、伸個懶腰，等一下喝口水，慢慢就會清醒囉！",
-            5: "⛅ 看到你的心情正在轉晴，老師真的非常高興！這代表你很有勇氣，正一步步克服困難，加油！"
+            1: '<i class="fa-solid fa-sun" style="color:#ffb300;"></i> 太棒了！今天你就像一顆小太陽，充滿朝氣！一起快樂學習吧！',
+            2: '<i class="fa-solid fa-cloud" style="color:#90a4ae;"></i> 狀態很平穩呢！深呼吸一下，今天我們穩紮穩打地前進！',
+            3: '<i class="fa-solid fa-cloud-showers-heavy" style="color:#4fc3f7;"></i> 下起小雨沒關係，老師陪著你。想聊聊或休息隨時舉手喔！',
+            4: '<i class="fa-solid fa-smog" style="color:#b0bec5;"></i> 有點糊塗想睡嗎？動動肩膀、喝口水，慢慢就會清醒囉！',
+            5: '<i class="fa-solid fa-cloud-sun" style="color:#ffa726;"></i> 心情正在轉晴太棒了！你很有勇氣，繼續加油喔！'
         };
 
         const urlParams = new URLSearchParams(window.location.search);
         const targetHostId = urlParams.get('host');
         const isStudentMode = Boolean(targetHostId);
 
-        // WebRTC STUN 伺服器設定（協助跨網段 P2P 穿透）
         const peerConfig = {
             config: {
                 iceServers: [
@@ -958,22 +1414,25 @@
 
         // 老師端狀態
         let manualVotes = { 1: 0, 2: 0, 3: 0, 4: 0, 5: 0 };
-        let p2pVotes = new Map(); // studentId -> moodId (僅存於老師端記憶體)
-        let activeConnections = new Map(); // peerId -> DataConnection
+        let scanVotes = new Map(); // studentId -> { studentId, name, moodId, updatedAt }
+        let activeConnections = new Map();
         let hostPeer = null;
         let currentRoomId = '';
         let currentRound = 1;
         let customBaseUrl = '';
-        let toastTimer = null;
+        let isLargeQr = false;
+        let currentRosterFilter = 0;
+        let fabToastTimer = null;
+        let modalToastTimer = null;
 
         // 學生端狀態
         let studentPeer = null;
         let hostConn = null;
         let studentId = '';
-        let pendingMoodToSend = null;
+        let lastSelectedMood = null;
+        let pendingVotePayload = null;
         let connectTimeoutTimer = null;
 
-        // 初始化頁面模式
         window.addEventListener('DOMContentLoaded', () => {
             if (isStudentMode) {
                 initStudentMode();
@@ -983,7 +1442,7 @@
         });
 
         // ==========================================
-        // 老師端大屏 P2P 邏輯
+        // 老師端大屏邏輯
         // ==========================================
         function generateRoomId() {
             const chars = 'abcdefghjkmnpqrstuvwxyz23456789';
@@ -995,7 +1454,6 @@
         }
 
         function initTeacherMode() {
-            // 若為同一分頁重整，嘗試沿用同一個房間代碼，減少重新掃碼麻煩
             const savedRoom = sessionStorage.getItem('gms_host_room_id');
             currentRoomId = savedRoom || generateRoomId();
             sessionStorage.setItem('gms_host_room_id', currentRoomId);
@@ -1005,7 +1463,8 @@
             }
 
             setupHostPeer(currentRoomId);
-            renderQrCodes();
+            renderQrCode();
+            initScanPanelDrag();
         }
 
         function getShareUrl() {
@@ -1020,32 +1479,108 @@
             return `${baseUrl}${separator}host=${encodeURIComponent(currentRoomId)}`;
         }
 
-        function renderQrCodes() {
+        function renderQrCode() {
             const shareUrl = getShareUrl();
             document.getElementById('host-room-id').textContent = currentRoomId;
-            document.getElementById('modal-room-id').textContent = currentRoomId;
 
-            const smallBox = document.getElementById('qrcode-box');
-            smallBox.innerHTML = '';
-            new QRCode(smallBox, {
+            const qrBox = document.getElementById('qrcode-box');
+            qrBox.innerHTML = '';
+            const size = isLargeQr ? 236 : 156;
+            new QRCode(qrBox, {
                 text: shareUrl,
-                width: 132,
-                height: 132,
+                width: size,
+                height: size,
                 colorDark: '#2c2c2c',
                 colorLight: '#ffffff',
                 correctLevel: QRCode.CorrectLevel.M
             });
+        }
 
-            const largeBox = document.getElementById('qrcode-large');
-            largeBox.innerHTML = '';
-            new QRCode(largeBox, {
-                text: shareUrl,
-                width: 260,
-                height: 260,
-                colorDark: '#2c2c2c',
-                colorLight: '#ffffff',
-                correctLevel: QRCode.CorrectLevel.M
-            });
+        function toggleQrSize() {
+            isLargeQr = !isLargeQr;
+            const panel = document.getElementById('scan-floating-panel');
+            const toggleBtn = document.getElementById('btn-toggle-qr-size');
+            if (isLargeQr) {
+                panel.classList.add('large-qr');
+                toggleBtn.innerHTML = '<i class="fa-solid fa-compress"></i> 縮小';
+            } else {
+                panel.classList.remove('large-qr');
+                toggleBtn.innerHTML = '<i class="fa-solid fa-expand"></i> 放大';
+            }
+            renderQrCode();
+            keepPanelInViewport();
+        }
+
+        function toggleScanPanel() {
+            const panel = document.getElementById('scan-floating-panel');
+            panel.classList.toggle('show');
+            if (panel.classList.contains('show')) {
+                keepPanelInViewport();
+            }
+        }
+
+        function closeScanPanel() {
+            document.getElementById('scan-floating-panel').classList.remove('show');
+        }
+
+        function keepPanelInViewport() {
+            const panel = document.getElementById('scan-floating-panel');
+            if (panel.style.left) {
+                const rect = panel.getBoundingClientRect();
+                const maxX = Math.max(0, window.innerWidth - rect.width);
+                const maxY = Math.max(0, window.innerHeight - rect.height);
+                const clampedX = Math.max(0, Math.min(rect.left, maxX));
+                const clampedY = Math.max(0, Math.min(rect.top, maxY));
+                panel.style.left = `${clampedX}px`;
+                panel.style.top = `${clampedY}px`;
+            }
+        }
+
+        function initScanPanelDrag() {
+            const panel = document.getElementById('scan-floating-panel');
+            const handle = document.getElementById('scan-panel-drag-handle');
+            let dragging = false;
+            let offsetX = 0;
+            let offsetY = 0;
+
+            handle.addEventListener('mousedown', startPanelDrag);
+            document.addEventListener('mousemove', movePanelDrag);
+            document.addEventListener('mouseup', endPanelDrag);
+
+            handle.addEventListener('touchstart', startPanelDrag, { passive: false });
+            document.addEventListener('touchmove', movePanelDrag, { passive: false });
+            document.addEventListener('touchend', endPanelDrag);
+
+            function startPanelDrag(e) {
+                if (e.target.closest('button')) return;
+                dragging = true;
+                const clientX = e.type === 'touchstart' ? e.touches[0].clientX : e.clientX;
+                const clientY = e.type === 'touchstart' ? e.touches[0].clientY : e.clientY;
+                const rect = panel.getBoundingClientRect();
+                offsetX = clientX - rect.left;
+                offsetY = clientY - rect.top;
+                if (e.type === 'touchstart') e.preventDefault();
+            }
+
+            function movePanelDrag(e) {
+                if (!dragging) return;
+                const clientX = e.type === 'touchmove' ? e.touches[0].clientX : e.clientX;
+                const clientY = e.type === 'touchmove' ? e.touches[0].clientY : e.clientY;
+                const rect = panel.getBoundingClientRect();
+                const maxX = Math.max(0, window.innerWidth - rect.width);
+                const maxY = Math.max(0, window.innerHeight - rect.height);
+                const x = Math.max(0, Math.min(clientX - offsetX, maxX));
+                const y = Math.max(0, Math.min(clientY - offsetY, maxY));
+                panel.style.left = `${x}px`;
+                panel.style.top = `${y}px`;
+                panel.style.right = 'auto';
+                panel.style.bottom = 'auto';
+                if (e.type === 'touchmove') e.preventDefault();
+            }
+
+            function endPanelDrag() {
+                dragging = false;
+            }
         }
 
         function setupHostPeer(roomId) {
@@ -1054,15 +1589,15 @@
             }
             activeConnections.clear();
             updateConnectionCount();
-            setHostBadge('connecting', '<i class="fa-solid fa-spinner fa-spin"></i> 正在開啟 P2P 接收通道...');
+            setHostBadge('connecting', '<i class="fa-solid fa-spinner fa-spin"></i> 準備中');
 
             hostPeer = new Peer(roomId, peerConfig);
 
             hostPeer.on('open', (id) => {
                 currentRoomId = id;
                 sessionStorage.setItem('gms_host_room_id', id);
-                renderQrCodes();
-                setHostBadge('ready', '<i class="fa-solid fa-circle-check"></i> P2P 待機中，可掃碼回答');
+                renderQrCode();
+                setHostBadge('ready', '<i class="fa-solid fa-circle-check"></i> 已就緒');
             });
 
             hostPeer.on('connection', (conn) => {
@@ -1079,12 +1614,26 @@
                         const moodId = Number(data.moodId);
                         if (moodId >= 1 && moodId <= 5) {
                             const sid = String(data.studentId || conn.peer);
-                            const isUpdate = p2pVotes.has(sid);
-                            p2pVotes.set(sid, moodId);
+                            const cleanName = String(data.name || '').trim().slice(0, 20) || '匿名同學';
+                            const isUpdate = scanVotes.has(sid);
+
+                            scanVotes.set(sid, {
+                                studentId: sid,
+                                name: cleanName,
+                                moodId: moodId,
+                                updatedAt: new Date().toISOString()
+                            });
+
                             updateStats();
-                            showLiveToast(isUpdate ? '🔄 有同學更新了今天的心情狀態！' : '✨ 收到 1 位同學透過 QR Code 傳來的心情！');
+                            if (document.getElementById('roster-modal').classList.contains('show')) {
+                                renderRosterModalContent();
+                            }
+
+                            const notice = isUpdate ? '有同學更新心情' : '收到 1 筆新回報';
+                            notifyNewResponse(notice);
+
                             if (conn.open) {
-                                conn.send({ type: 'ack', moodId: moodId, round: currentRound });
+                                conn.send({ type: 'ack', moodId: moodId, name: cleanName, round: currentRound });
                             }
                         }
                     }
@@ -1102,7 +1651,7 @@
             });
 
             hostPeer.on('disconnected', () => {
-                setHostBadge('connecting', '<i class="fa-solid fa-rotate fa-spin"></i> 訊號重新連線中...');
+                setHostBadge('connecting', '<i class="fa-solid fa-rotate fa-spin"></i> 重連中');
                 setTimeout(() => {
                     if (hostPeer && !hostPeer.destroyed) {
                         hostPeer.reconnect();
@@ -1112,12 +1661,11 @@
 
             hostPeer.on('error', (err) => {
                 if (err.type === 'unavailable-id') {
-                    // 若原房間 ID 尚未釋放，自動換新 ID
                     currentRoomId = generateRoomId();
                     sessionStorage.setItem('gms_host_room_id', currentRoomId);
                     setupHostPeer(currentRoomId);
                 } else {
-                    setHostBadge('error', '<i class="fa-solid fa-triangle-exclamation"></i> P2P 連線異常，請重整或更換房間');
+                    setHostBadge('error', '<i class="fa-solid fa-triangle-exclamation"></i> 異常');
                 }
             });
         }
@@ -1132,54 +1680,274 @@
             document.getElementById('connected-count').textContent = activeConnections.size;
         }
 
-        function showLiveToast(text) {
-            const toast = document.getElementById('live-toast');
-            toast.textContent = text;
-            toast.style.opacity = '1';
-            clearTimeout(toastTimer);
-            toastTimer = setTimeout(() => {
-                toast.style.opacity = '0.35';
-            }, 3500);
+        function notifyNewResponse(text) {
+            const fab = document.getElementById('scan-fab');
+            fab.classList.remove('fab-pulse');
+            void fab.offsetWidth;
+            fab.classList.add('fab-pulse');
+
+            const fabToast = document.getElementById('fab-toast');
+            document.getElementById('fab-toast-text').textContent = text;
+            fabToast.classList.add('show');
+            clearTimeout(fabToastTimer);
+            fabToastTimer = setTimeout(() => {
+                fabToast.classList.remove('show');
+            }, 2600);
+
+            showModalToast(`<i class="fa-solid fa-bell"></i> ${text}`);
+        }
+
+        function showModalToast(htmlText) {
+            const toast = document.getElementById('modal-toast');
+            toast.innerHTML = htmlText;
+            clearTimeout(modalToastTimer);
+            modalToastTimer = setTimeout(() => {
+                toast.innerHTML = '';
+            }, 3000);
         }
 
         function recreateHostRoom() {
             currentRoomId = generateRoomId();
             sessionStorage.setItem('gms_host_room_id', currentRoomId);
             setupHostPeer(currentRoomId);
-            renderQrCodes();
-            showLiveToast('🆕 已產生新的房間代碼與 QR Code！');
+            renderQrCode();
+            showModalToast('<i class="fa-solid fa-circle-check"></i> 已更換代碼');
         }
 
         function applyCustomBaseUrl() {
             const input = document.getElementById('custom-base-url');
             customBaseUrl = input.value.trim();
-            renderQrCodes();
-            showLiveToast('✅ 已依據輸入網址更新 QR Code！');
+            renderQrCode();
+            showModalToast('<i class="fa-solid fa-circle-check"></i> 已更新網址');
         }
 
         function copyShareUrl() {
             const shareUrl = getShareUrl();
             if (navigator.clipboard && navigator.clipboard.writeText) {
                 navigator.clipboard.writeText(shareUrl).then(() => {
-                    showLiveToast('📋 已複製填寫網址到剪貼簿！');
+                    showModalToast('<i class="fa-solid fa-check"></i> 已複製連結');
                 }).catch(() => {
-                    prompt('請複製以下連結提供給學生：', shareUrl);
+                    prompt('請複製連結：', shareUrl);
                 });
             } else {
-                prompt('請複製以下連結提供給學生：', shareUrl);
+                prompt('請複製連結：', shareUrl);
             }
         }
 
-        function openQrModal() {
-            document.getElementById('qr-modal').classList.add('show');
+        // ==========================================
+        // 老師端：名單檢視 Modal (點開看是誰)
+        // ==========================================
+        function openRosterModal(filterMoodId = 0) {
+            currentRosterFilter = filterMoodId;
+            renderRosterModalContent();
+            document.getElementById('roster-modal').classList.add('show');
         }
 
-        function closeQrModal() {
-            document.getElementById('qr-modal').classList.remove('show');
+        function closeRosterModal() {
+            document.getElementById('roster-modal').classList.remove('show');
+        }
+
+        function setRosterFilter(moodId) {
+            currentRosterFilter = moodId;
+            renderRosterModalContent();
+        }
+
+        function removeRosterEntry(sid) {
+            if (scanVotes.delete(sid)) {
+                updateStats();
+                renderRosterModalContent();
+            }
+        }
+
+        function renderRosterModalContent() {
+            const allEntries = Array.from(scanVotes.values());
+            const countsByMood = { 1: 0, 2: 0, 3: 0, 4: 0, 5: 0 };
+            allEntries.forEach(item => {
+                if (countsByMood[item.moodId] !== undefined) {
+                    countsByMood[item.moodId]++;
+                }
+            });
+
+            const tabsEl = document.getElementById('roster-filter-tabs');
+            let tabsHtml = `
+                <button class="filter-tab ${currentRosterFilter === 0 ? 'active' : ''}" onclick="setRosterFilter(0)">
+                    <i class="fa-solid fa-layer-group"></i> 全部 (${allEntries.length})
+                </button>
+            `;
+            for (let i = 1; i <= 5; i++) {
+                const meta = moodMeta[i];
+                tabsHtml += `
+                    <button class="filter-tab ${currentRosterFilter === i ? 'active' : ''}" onclick="setRosterFilter(${i})">
+                        <i class="fa-solid ${meta.icon}" style="${currentRosterFilter === i ? '' : `color:${meta.color}`}"></i>
+                        ${meta.name} (${countsByMood[i]})
+                    </button>
+                `;
+            }
+            tabsEl.innerHTML = tabsHtml;
+
+            const listEl = document.getElementById('roster-list');
+            const filtered = currentRosterFilter === 0
+                ? allEntries
+                : allEntries.filter(item => item.moodId === currentRosterFilter);
+
+            filtered.sort((a, b) => new Date(b.updatedAt) - new Date(a.updatedAt));
+
+            if (filtered.length === 0) {
+                listEl.innerHTML = `
+                    <div class="roster-empty">
+                        <i class="fa-solid fa-inbox" style="font-size:1.8rem; color:#ccc; display:block; margin-bottom:6px;"></i>
+                        尚無掃碼作答紀錄
+                    </div>
+                `;
+            } else {
+                listEl.innerHTML = filtered.map(item => {
+                    const meta = moodMeta[item.moodId];
+                    const timeStr = formatTime(item.updatedAt);
+                    return `
+                        <div class="roster-item">
+                            <div class="roster-item-left">
+                                <span class="roster-mood-tag" style="background:${meta.bg};">
+                                    <i class="fa-solid ${meta.icon}" style="color:${meta.color};"></i>
+                                    ${meta.name}
+                                </span>
+                                <span class="roster-name">${escapeHtml(item.name)}</span>
+                            </div>
+                            <div class="roster-item-right">
+                                <span><i class="fa-regular fa-clock"></i> ${timeStr}</span>
+                                <button class="btn-remove-entry" onclick="removeRosterEntry('${escapeAttr(item.studentId)}')" title="刪除">
+                                    <i class="fa-solid fa-trash-can"></i>
+                                </button>
+                            </div>
+                        </div>
+                    `;
+                }).join('');
+            }
+
+            const manualTotal = Object.values(manualVotes).reduce((a, b) => a + b, 0);
+            document.getElementById('roster-footer-note').innerHTML =
+                `<i class="fa-solid fa-circle-info"></i> 大屏點擊累計：<strong>${manualTotal}</strong> 次（無記名）`;
+        }
+
+        function formatTime(isoString) {
+            try {
+                const d = new Date(isoString);
+                if (isNaN(d.getTime())) return '--:--';
+                return d.toLocaleTimeString('zh-TW', { hour: '2-digit', minute: '2-digit', hour12: false });
+            } catch (e) {
+                return '--:--';
+            }
+        }
+
+        function escapeHtml(str) {
+            return String(str)
+                .replace(/&/g, '&amp;')
+                .replace(/</g, '&lt;')
+                .replace(/>/g, '&gt;')
+                .replace(/"/g, '&quot;')
+                .replace(/'/g, '&#39;');
+        }
+
+        function escapeAttr(str) {
+            return String(str).replace(/[^a-zA-Z0-9_-]/g, '');
         }
 
         // ==========================================
-        // 學生手機端 P2P 邏輯
+        // 一鍵匯出 / 匯入 JSON
+        // ==========================================
+        function exportJson() {
+            const payload = {
+                app: '神麼心情氣象臺系統',
+                version: 1,
+                exportedAt: new Date().toISOString(),
+                manualVotes: { ...manualVotes },
+                scanResponses: Array.from(scanVotes.values())
+            };
+
+            const jsonString = JSON.stringify(payload, null, 2);
+            const blob = new Blob([jsonString], { type: 'application/json;charset=utf-8' });
+            const url = URL.createObjectURL(blob);
+            const link = document.createElement('a');
+            const dateStamp = new Date().toISOString().slice(0, 10);
+            link.href = url;
+            link.download = `心情氣象臺紀錄_${dateStamp}.json`;
+            document.body.appendChild(link);
+            link.click();
+            document.body.removeChild(link);
+            URL.revokeObjectURL(url);
+
+            document.getElementById('feedback-content').innerHTML =
+                '<span><i class="fa-solid fa-file-export" style="color:#2e7d32;"></i> 已匯出 JSON 紀錄檔！</span>';
+        }
+
+        function triggerImportJson() {
+            const input = document.getElementById('json-import-input');
+            input.value = '';
+            input.click();
+        }
+
+        function handleImportJson(event) {
+            const file = event.target.files && event.target.files[0];
+            if (!file) return;
+
+            const reader = new FileReader();
+            reader.onload = (e) => {
+                try {
+                    const parsed = JSON.parse(e.target.result);
+                    if (!parsed || typeof parsed !== 'object') {
+                        throw new Error('格式不正確');
+                    }
+
+                    const nextManual = { 1: 0, 2: 0, 3: 0, 4: 0, 5: 0 };
+                    let hasValidSection = false;
+
+                    if (parsed.manualVotes && typeof parsed.manualVotes === 'object') {
+                        hasValidSection = true;
+                        for (let i = 1; i <= 5; i++) {
+                            const val = parseInt(parsed.manualVotes[i], 10);
+                            nextManual[i] = Number.isFinite(val) && val > 0 ? val : 0;
+                        }
+                    }
+
+                    const nextScanMap = new Map();
+                    if (Array.isArray(parsed.scanResponses)) {
+                        hasValidSection = true;
+                        parsed.scanResponses.forEach((item, idx) => {
+                            if (!item || typeof item !== 'object') return;
+                            const moodId = Number(item.moodId);
+                            if (moodId >= 1 && moodId <= 5) {
+                                const sid = String(item.studentId || `imported-${idx}-${Date.now()}`);
+                                const name = String(item.name || '').trim().slice(0, 20) || '匿名同學';
+                                const updatedAt = item.updatedAt || new Date().toISOString();
+                                nextScanMap.set(sid, { studentId: sid, name, moodId, updatedAt });
+                            }
+                        });
+                    }
+
+                    if (!hasValidSection) {
+                        throw new Error('無有效資料');
+                    }
+
+                    manualVotes = nextManual;
+                    scanVotes = nextScanMap;
+                    updateStats();
+
+                    if (document.getElementById('roster-modal').classList.contains('show')) {
+                        renderRosterModalContent();
+                    }
+
+                    const manualTotal = Object.values(manualVotes).reduce((a, b) => a + b, 0);
+                    document.getElementById('feedback-content').innerHTML =
+                        `<span><i class="fa-solid fa-circle-check" style="color:#2e7d32;"></i> 匯入成功（名單 ${scanVotes.size} 人、點擊 ${manualTotal} 次）</span>`;
+                } catch (err) {
+                    document.getElementById('feedback-content').innerHTML =
+                        '<span><i class="fa-solid fa-triangle-exclamation" style="color:#e53935;"></i> 匯入失敗，請確認檔案格式。</span>';
+                }
+            };
+            reader.readAsText(file, 'utf-8');
+        }
+
+        // ==========================================
+        // 學生手機端邏輯
         // ==========================================
         function getOrCreateStudentId() {
             let sid = sessionStorage.getItem('gms_student_id');
@@ -1193,21 +1961,42 @@
         function initStudentMode() {
             studentId = getOrCreateStudentId();
 
-            // 隱藏老師端專用區塊，顯示學生端狀態條
-            document.getElementById('teacher-p2p-panel').style.display = 'none';
+            document.getElementById('teacher-fab-container').style.display = 'none';
+            document.getElementById('scan-floating-panel').style.display = 'none';
             document.getElementById('stats-panel').style.display = 'none';
-            document.getElementById('student-p2p-panel').style.display = 'flex';
-            document.getElementById('header-subtitle').textContent = '點選你現在的心情天氣，回答將直接傳送給老師的大屏！';
-            document.getElementById('feedback-content').textContent = '點選上方的氣象卡，看看老師想對你說什麼，並同步回報心情！';
+            document.getElementById('student-panel').style.display = 'flex';
+            document.getElementById('header-subtitle').textContent = '輸入名字並點選心情卡片，送達老師大屏！';
+            document.getElementById('feedback-content').innerHTML = '<span>點選上方氣象卡，看看老師想對你說什麼吧！</span>';
+
+            const nameInput = document.getElementById('student-name-input');
+            const savedName = sessionStorage.getItem('gms_student_name');
+            if (savedName) {
+                nameInput.value = savedName;
+            }
+
+            nameInput.addEventListener('input', () => {
+                sessionStorage.setItem('gms_student_name', nameInput.value);
+            });
+
+            nameInput.addEventListener('change', () => {
+                if (lastSelectedMood !== null) {
+                    sendVoteToHost(lastSelectedMood);
+                }
+            });
 
             setupStudentPeer();
+        }
+
+        function getCurrentStudentName() {
+            const val = document.getElementById('student-name-input').value.trim();
+            return val || '匿名同學';
         }
 
         function setupStudentPeer() {
             if (studentPeer) {
                 try { studentPeer.destroy(); } catch (e) {}
             }
-            setStudentBadge('connecting', '<i class="fa-solid fa-spinner fa-spin"></i> 正在建立 P2P 安全連線...');
+            setStudentBadge('connecting', '<i class="fa-solid fa-spinner fa-spin"></i> 連線中');
             document.getElementById('btn-student-reconnect').style.display = 'none';
 
             studentPeer = new Peer(peerConfig);
@@ -1217,55 +2006,58 @@
             });
 
             studentPeer.on('error', () => {
-                setStudentBadge('error', '<i class="fa-solid fa-triangle-exclamation"></i> 無法連上老師大屏，請確認大屏是否開啟');
+                setStudentBadge('error', '<i class="fa-solid fa-triangle-exclamation"></i> 無法連線');
                 document.getElementById('btn-student-reconnect').style.display = 'inline-flex';
             });
         }
 
         function connectToHost() {
             clearTimeout(connectTimeoutTimer);
-            setStudentBadge('connecting', '<i class="fa-solid fa-spinner fa-spin"></i> 正在連線至老師大屏...');
+            setStudentBadge('connecting', '<i class="fa-solid fa-spinner fa-spin"></i> 連線中');
 
             hostConn = studentPeer.connect(targetHostId, { reliable: true });
 
-            // 若超過 10 秒未連上，提供重試按鈕
             connectTimeoutTimer = setTimeout(() => {
                 if (!hostConn || !hostConn.open) {
-                    setStudentBadge('error', '<i class="fa-solid fa-clock"></i> 連線逾時，請檢查網路或重新連線');
+                    setStudentBadge('error', '<i class="fa-solid fa-clock"></i> 連線逾時');
                     document.getElementById('btn-student-reconnect').style.display = 'inline-flex';
                 }
             }, 10000);
 
             hostConn.on('open', () => {
                 clearTimeout(connectTimeoutTimer);
-                setStudentBadge('ready', '<i class="fa-solid fa-shield-halved"></i> 已透過 P2P 直連老師大屏（不傳至其他地方）');
+                setStudentBadge('ready', '<i class="fa-solid fa-shield-halved"></i> 已連線（僅傳至老師大屏）');
                 document.getElementById('btn-student-reconnect').style.display = 'none';
 
-                if (pendingMoodToSend !== null) {
-                    sendVoteToHost(pendingMoodToSend);
-                    pendingMoodToSend = null;
+                if (pendingVotePayload !== null) {
+                    sendVoteToHost(pendingVotePayload);
+                    pendingVotePayload = null;
                 }
             });
 
             hostConn.on('data', (data) => {
                 if (!data || typeof data !== 'object') return;
                 if (data.type === 'ack') {
+                    const displayName = escapeHtml(data.name || getCurrentStudentName());
                     document.getElementById('student-delivery-msg').innerHTML =
-                        '<span style="color:#2e7d32;"><i class="fa-solid fa-circle-check"></i> 已寫入老師的大屏！（若要修改，直接點選其他卡片即可）</span>';
+                        `<span style="color:#2e7d32;"><i class="fa-solid fa-circle-check"></i> ${displayName}，已送達老師大屏（可點其他卡修改）</span>`;
                 } else if (data.type === 'reset') {
+                    lastSelectedMood = null;
                     document.querySelectorAll('.mood-card').forEach(card => card.classList.remove('active'));
-                    document.getElementById('student-delivery-msg').textContent = '老師已開始新一輪統計，請重新點選心情卡片！';
-                    document.getElementById('feedback-content').textContent = '點選上方的氣象卡，看看老師想對你說什麼，並同步回報心情！';
+                    document.getElementById('student-delivery-msg').innerHTML =
+                        '<i class="fa-solid fa-rotate"></i> 老師已重置，請重新點選卡片！';
+                    document.getElementById('feedback-content').innerHTML =
+                        '<span>點選上方氣象卡，看看老師想對你說什麼吧！</span>';
                 }
             });
 
             hostConn.on('close', () => {
-                setStudentBadge('error', '<i class="fa-solid fa-link-slash"></i> 與老師大屏的連線已中斷');
+                setStudentBadge('error', '<i class="fa-solid fa-link-slash"></i> 連線中斷');
                 document.getElementById('btn-student-reconnect').style.display = 'inline-flex';
             });
 
             hostConn.on('error', () => {
-                setStudentBadge('error', '<i class="fa-solid fa-triangle-exclamation"></i> P2P 連線失敗，請點擊重新連線');
+                setStudentBadge('error', '<i class="fa-solid fa-triangle-exclamation"></i> 連線失敗');
                 document.getElementById('btn-student-reconnect').style.display = 'inline-flex';
             });
         }
@@ -1285,29 +2077,36 @@
         }
 
         function sendVoteToHost(moodId) {
+            const studentName = getCurrentStudentName();
             if (hostConn && hostConn.open) {
                 document.getElementById('student-delivery-msg').innerHTML =
-                    '<i class="fa-solid fa-paper-plane"></i> 正在傳送至老師大屏...';
+                    '<i class="fa-solid fa-paper-plane"></i> 傳送中...';
                 hostConn.send({
                     type: 'vote',
                     studentId: studentId,
+                    name: studentName,
                     moodId: moodId,
                     timestamp: Date.now()
                 });
             } else {
-                pendingMoodToSend = moodId;
+                pendingVotePayload = moodId;
                 document.getElementById('student-delivery-msg').innerHTML =
-                    '<span style="color:#f57f17;"><i class="fa-solid fa-hourglass-half"></i> 等待連線建立，連線完成後將自動送出...</span>';
+                    '<span style="color:#f57f17;"><i class="fa-solid fa-hourglass-half"></i> 等待連線後自動送出...</span>';
                 reconnectToHost();
             }
         }
 
         function switchStudentIdentity() {
             studentId = 'stu-' + Math.random().toString(36).substring(2, 10);
+            lastSelectedMood = null;
             sessionStorage.setItem('gms_student_id', studentId);
+            sessionStorage.removeItem('gms_student_name');
+            document.getElementById('student-name-input').value = '';
             document.querySelectorAll('.mood-card').forEach(card => card.classList.remove('active'));
-            document.getElementById('student-delivery-msg').textContent = '已切換為下一位同學！請點選你的心情卡片。';
-            document.getElementById('feedback-content').textContent = '點選上方的氣象卡，看看老師想對你說什麼，並同步回報心情！';
+            document.getElementById('student-delivery-msg').innerHTML =
+                '<i class="fa-solid fa-user-check"></i> 已切換下一位，請輸入名字並選卡';
+            document.getElementById('feedback-content').innerHTML =
+                '<span>點選上方氣象卡，看看老師想對你說什麼吧！</span>';
         }
 
         // ==========================================
@@ -1323,11 +2122,12 @@
             const feedbackBox = document.getElementById('feedback-content');
             feedbackBox.style.opacity = 0;
             setTimeout(() => {
-                feedbackBox.innerHTML = messages[moodId];
+                feedbackBox.innerHTML = `<span>${messages[moodId]}</span>`;
                 feedbackBox.style.opacity = 1;
             }, 150);
 
             if (isStudentMode) {
+                lastSelectedMood = moodId;
                 sendVoteToHost(moodId);
             } else {
                 manualVotes[moodId]++;
@@ -1344,18 +2144,19 @@
                 manualTotal += manualVotes[i];
             }
 
-            p2pVotes.forEach((moodId) => {
-                if (combined[moodId] !== undefined) {
-                    combined[moodId]++;
+            scanVotes.forEach((entry) => {
+                if (combined[entry.moodId] !== undefined) {
+                    combined[entry.moodId]++;
                 }
             });
 
-            const p2pTotal = p2pVotes.size;
-            const totalVotes = manualTotal + p2pTotal;
+            const scanTotal = scanVotes.size;
+            const totalVotes = manualTotal + scanTotal;
 
-            document.getElementById('p2p-vote-count').textContent = p2pTotal;
+            document.getElementById('scan-vote-count').textContent = scanTotal;
+            document.getElementById('fab-badge-count').textContent = scanTotal;
             document.getElementById('stats-summary').textContent =
-                `總計 ${totalVotes} 人（掃碼 ${p2pTotal} 人 / 大屏點擊 ${manualTotal} 次）`;
+                `總計 ${totalVotes} 人（掃碼 ${scanTotal} / 點擊 ${manualTotal}）`;
 
             for (let i = 1; i <= 5; i++) {
                 const countSpan = document.getElementById(`count-${i}`);
@@ -1370,11 +2171,14 @@
 
         function resetStats() {
             manualVotes = { 1: 0, 2: 0, 3: 0, 4: 0, 5: 0 };
-            p2pVotes.clear();
+            scanVotes.clear();
             currentRound++;
             updateStats();
 
-            // 通知目前仍連線中的學生手機進入新一輪
+            if (document.getElementById('roster-modal').classList.contains('show')) {
+                renderRosterModalContent();
+            }
+
             activeConnections.forEach((conn) => {
                 if (conn && conn.open) {
                     conn.send({ type: 'reset', round: currentRound });
@@ -1384,8 +2188,9 @@
             document.querySelectorAll('.mood-card').forEach(card => {
                 card.classList.remove('active');
             });
-            document.getElementById('feedback-content').innerHTML = "點擊上方的氣象卡，看看 GongMinShen 老師想對你說什麼吧！";
-            showLiveToast('🔄 已重置所有統計數據！');
+            document.getElementById('feedback-content').innerHTML =
+                '<span>點選上方氣象卡，看看老師想對你說什麼吧！</span>';
+            showModalToast('<i class="fa-solid fa-rotate-right"></i> 已重置統計');
         }
 
         // ==========================================
@@ -1395,12 +2200,10 @@
         let isDragging = false;
         let startX, startY;
 
-        // 滑鼠事件
         mascot.addEventListener('mousedown', dragStart);
         document.addEventListener('mousemove', drag);
         document.addEventListener('mouseup', dragEnd);
 
-        // 觸控事件 (適用於平板、行動裝置、電子白板)
         mascot.addEventListener('touchstart', dragStart, { passive: false });
         document.addEventListener('touchmove', drag, { passive: false });
         document.addEventListener('touchend', dragEnd);
