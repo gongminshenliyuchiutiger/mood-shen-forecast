@@ -11,6 +11,10 @@
     
     <!-- 引入可愛圓體字型 -->
     <link href="https://fonts.googleapis.com/css2?family=Fredoka:wght@400;600&family=Noto+Sans+TC:wght@400;700&display=swap" rel="stylesheet">
+
+    <!-- 引入 PeerJS (WebRTC P2P) 與 QRCode.js -->
+    <script src="https://cdn.jsdelivr.net/npm/peerjs@1.5.5/dist/peerjs.min.js"></script>
+    <script src="https://cdn.jsdelivr.net/npm/qrcodejs@1.0.0/qrcode.min.js"></script>
     
     <style>
         :root {
@@ -19,6 +23,10 @@
             --text-color: #4a4a4a;
             --card-shadow: 0 8px 20px rgba(0, 0, 0, 0.06);
             --card-hover-shadow: 0 12px 28px rgba(0, 0, 0, 0.12);
+        }
+
+        * {
+            box-sizing: border-box;
         }
 
         body {
@@ -36,7 +44,7 @@
 
         header {
             text-align: center;
-            margin-bottom: 30px;
+            margin-bottom: 24px;
         }
 
         /* 2. 網頁標題修改 */
@@ -54,6 +62,273 @@
             font-size: 1.1rem;
             color: #7a7a7a;
             margin-top: 0;
+        }
+
+        /* ==========================================
+           P2P 老師端 QR Code 控制台
+           ========================================== */
+        .p2p-host-panel {
+            width: 100%;
+            max-width: 1100px;
+            background: white;
+            border-radius: 24px;
+            padding: 20px 25px;
+            box-shadow: var(--card-shadow);
+            margin-bottom: 28px;
+            display: flex;
+            flex-wrap: wrap;
+            align-items: center;
+            gap: 24px;
+            border: 2px solid #ffe4e8;
+        }
+
+        .qr-wrapper {
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            gap: 8px;
+            flex-shrink: 0;
+        }
+
+        #qrcode-box {
+            background: white;
+            padding: 10px;
+            border-radius: 16px;
+            border: 2px dashed #ffb8c3;
+            cursor: pointer;
+            transition: transform 0.2s, box-shadow 0.2s;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            min-width: 152px;
+            min-height: 152px;
+        }
+
+        #qrcode-box:hover {
+            transform: scale(1.04);
+            box-shadow: 0 6px 16px rgba(255, 107, 129, 0.2);
+        }
+
+        .p2p-info-col {
+            flex: 1;
+            min-width: 260px;
+            display: flex;
+            flex-direction: column;
+            gap: 10px;
+        }
+
+        .p2p-header-row {
+            display: flex;
+            flex-wrap: wrap;
+            align-items: center;
+            gap: 10px;
+        }
+
+        .p2p-title {
+            font-size: 1.3rem;
+            font-weight: bold;
+            color: #ff6b81;
+            margin: 0;
+            display: flex;
+            align-items: center;
+            gap: 8px;
+        }
+
+        .status-badge {
+            display: inline-flex;
+            align-items: center;
+            gap: 6px;
+            padding: 5px 12px;
+            border-radius: 50px;
+            font-size: 0.88rem;
+            font-weight: bold;
+        }
+
+        .status-connecting {
+            background: #fff8e1;
+            color: #f57f17;
+        }
+
+        .status-ready {
+            background: #e8f5e9;
+            color: #2e7d32;
+        }
+
+        .status-error {
+            background: #ffebee;
+            color: #c62828;
+        }
+
+        .privacy-note {
+            font-size: 0.9rem;
+            color: #666;
+            background: #f8f9fb;
+            padding: 8px 12px;
+            border-radius: 12px;
+            border-left: 4px solid #64b5f6;
+            line-height: 1.5;
+        }
+
+        .p2p-metrics {
+            display: flex;
+            flex-wrap: wrap;
+            gap: 12px;
+            align-items: center;
+        }
+
+        .metric-chip {
+            background: #fff3f5;
+            color: #d84a62;
+            padding: 6px 14px;
+            border-radius: 12px;
+            font-weight: bold;
+            font-size: 0.95rem;
+            display: inline-flex;
+            align-items: center;
+            gap: 6px;
+        }
+
+        .p2p-actions {
+            display: flex;
+            flex-wrap: wrap;
+            gap: 10px;
+            margin-top: 2px;
+        }
+
+        .btn-p2p {
+            background: #ff6b81;
+            color: white;
+            border: none;
+            padding: 8px 16px;
+            border-radius: 50px;
+            font-size: 0.92rem;
+            cursor: pointer;
+            font-family: inherit;
+            display: inline-flex;
+            align-items: center;
+            gap: 6px;
+            transition: transform 0.2s, background 0.2s;
+            box-shadow: 0 4px 10px rgba(255, 107, 129, 0.2);
+        }
+
+        .btn-p2p:hover {
+            transform: translateY(-2px);
+            background: #ff526b;
+        }
+
+        .btn-p2p.secondary {
+            background: #f1f3f5;
+            color: #4a4a4a;
+            box-shadow: none;
+        }
+
+        .btn-p2p.secondary:hover {
+            background: #e2e6ea;
+        }
+
+        .live-toast {
+            font-size: 0.92rem;
+            color: #2e7d32;
+            font-weight: bold;
+            min-height: 22px;
+            transition: opacity 0.3s;
+        }
+
+        .file-warning {
+            width: 100%;
+            background: #fff8e1;
+            border: 1px solid #ffe082;
+            color: #795548;
+            padding: 12px 15px;
+            border-radius: 14px;
+            font-size: 0.9rem;
+            line-height: 1.5;
+        }
+
+        .file-warning-input-row {
+            display: flex;
+            flex-wrap: wrap;
+            gap: 8px;
+            margin-top: 8px;
+        }
+
+        .file-warning input {
+            flex: 1;
+            min-width: 220px;
+            padding: 7px 12px;
+            border-radius: 10px;
+            border: 1px solid #d7ccc8;
+            font-family: inherit;
+            font-size: 0.9rem;
+        }
+
+        /* 放大投影 QR Code Modal */
+        .qr-modal-overlay {
+            position: fixed;
+            inset: 0;
+            background: rgba(0, 0, 0, 0.65);
+            backdrop-filter: blur(4px);
+            z-index: 2000;
+            display: none;
+            align-items: center;
+            justify-content: center;
+            padding: 20px;
+        }
+
+        .qr-modal-overlay.show {
+            display: flex;
+        }
+
+        .qr-modal-card {
+            background: white;
+            border-radius: 28px;
+            padding: 32px;
+            text-align: center;
+            max-width: 420px;
+            width: 100%;
+            box-shadow: 0 20px 50px rgba(0, 0, 0, 0.25);
+            animation: popIn 0.25s ease-out;
+        }
+
+        @keyframes popIn {
+            from { transform: scale(0.88); opacity: 0; }
+            to { transform: scale(1); opacity: 1; }
+        }
+
+        #qrcode-large {
+            display: flex;
+            justify-content: center;
+            margin: 18px auto;
+            padding: 14px;
+            background: white;
+            border-radius: 20px;
+            border: 3px dashed #ffb8c3;
+            width: fit-content;
+        }
+
+        /* ==========================================
+           學生手機端 P2P 狀態條
+           ========================================== */
+        .student-status-panel {
+            width: 100%;
+            max-width: 600px;
+            background: white;
+            border-radius: 20px;
+            padding: 16px 20px;
+            box-shadow: var(--card-shadow);
+            margin-bottom: 24px;
+            text-align: center;
+            display: none;
+            flex-direction: column;
+            align-items: center;
+            gap: 10px;
+            border: 2px solid #ffe4e8;
+        }
+
+        .student-delivery-msg {
+            font-size: 0.95rem;
+            font-weight: bold;
+            color: #4a4a4a;
         }
 
         /* 氣象卡片容器 */
@@ -164,6 +439,7 @@
             align-items: center;
             justify-content: center;
             font-weight: bold;
+            transition: opacity 0.2s;
         }
 
         /* 課堂投票統計 (適合白板教學) */
@@ -179,12 +455,20 @@
 
         .stats-panel h3 {
             margin-top: 0;
+            margin-bottom: 6px;
             text-align: center;
             color: #333;
         }
 
         .stats-panel h3 i {
             margin-right: 8px;
+        }
+
+        .stats-summary {
+            text-align: center;
+            font-size: 0.9rem;
+            color: #888;
+            margin-bottom: 18px;
         }
 
         .stat-row {
@@ -327,6 +611,25 @@
         .color-rainy { background: #64b5f6; }
         .color-foggy { background: #cfd8dc; }
         .color-turning { background: #ffb74d; }
+
+        @media (max-width: 600px) {
+            header h1 {
+                font-size: 1.65rem;
+            }
+            .p2p-host-panel {
+                justify-content: center;
+                text-align: center;
+            }
+            .p2p-header-row, .p2p-metrics, .p2p-actions {
+                justify-content: center;
+            }
+            #mascot-container {
+                width: 80px;
+                height: 80px;
+                bottom: 12px;
+                left: 12px;
+            }
+        }
     </style>
 </head>
 <body>
@@ -339,8 +642,91 @@
     <header>
         <!-- Font Awesome 標題圖標 -->
         <h1><i class="fa-solid fa-cloud-sun-rain"></i> 神麼心情氣象臺系統</h1>
-        <p>比出你的手指，告訴老師你今天的狀態吧！</p>
+        <p id="header-subtitle">比出你的手指，或掃描 QR Code 告訴老師你今天的狀態吧！</p>
     </header>
+
+    <!-- 老師端大屏：P2P QR Code 掃碼控制台 -->
+    <section class="p2p-host-panel" id="teacher-p2p-panel">
+        <div class="qr-wrapper">
+            <div id="qrcode-box" onclick="openQrModal()" title="點擊放大投影 QR Code"></div>
+            <span style="font-size: 0.82rem; color: #888;"><i class="fa-solid fa-magnifying-glass-plus"></i> 點擊 QR Code 可放大</span>
+        </div>
+
+        <div class="p2p-info-col">
+            <div class="p2p-header-row">
+                <h2 class="p2p-title"><i class="fa-solid fa-qrcode"></i> P2P 掃碼收齊心情</h2>
+                <span class="status-badge status-connecting" id="host-status-badge">
+                    <i class="fa-solid fa-spinner fa-spin"></i> 正在開啟 P2P 接收通道...
+                </span>
+            </div>
+
+            <div class="privacy-note">
+                <i class="fa-solid fa-shield-halved"></i>
+                <strong>點對點安全傳輸：</strong>學生掃碼後，作答結果透過 WebRTC P2P 直接寫入本台老師大屏瀏覽器，<strong>不會上傳或留存於任何其他伺服器</strong>。
+            </div>
+
+            <div class="p2p-metrics">
+                <span class="metric-chip"><i class="fa-solid fa-key"></i> 房間代碼：<span id="host-room-id">--</span></span>
+                <span class="metric-chip"><i class="fa-solid fa-mobile-screen-button"></i> 連線裝置：<span id="connected-count">0</span> 台</span>
+                <span class="metric-chip"><i class="fa-solid fa-user-check"></i> 掃碼已填寫：<span id="p2p-vote-count">0</span> 人</span>
+            </div>
+
+            <div class="live-toast" id="live-toast"></div>
+
+            <div class="p2p-actions">
+                <button class="btn-p2p" onclick="openQrModal()">
+                    <i class="fa-solid fa-expand"></i> 放大投影 QR Code
+                </button>
+                <button class="btn-p2p secondary" onclick="copyShareUrl()">
+                    <i class="fa-regular fa-copy"></i> 複製填寫連結
+                </button>
+                <button class="btn-p2p secondary" onclick="recreateHostRoom()">
+                    <i class="fa-solid fa-arrows-rotate"></i> 更換房間代碼
+                </button>
+            </div>
+        </div>
+
+        <!-- 若以 file:// 本機開啟時顯示提醒 -->
+        <div class="file-warning" id="file-protocol-warning" style="display: none;">
+            <strong><i class="fa-solid fa-triangle-exclamation"></i> 偵測到目前以本機檔案 (file://) 開啟：</strong>
+            手機無法直接掃描電腦本機的 <code>file://</code> 路徑。請將此檔案放上網頁伺服器（如 GitHub Pages 或區網伺服器）後開啟，或在下方貼上您的線上網址以更新 QR Code：
+            <div class="file-warning-input-row">
+                <input type="url" id="custom-base-url" placeholder="例如：https://yourname.github.io/mood/index.html">
+                <button class="btn-p2p" onclick="applyCustomBaseUrl()">更新 QR Code</button>
+            </div>
+        </div>
+    </section>
+
+    <!-- 放大投影 QR Code Modal -->
+    <div class="qr-modal-overlay" id="qr-modal" onclick="closeQrModal(event)">
+        <div class="qr-modal-card" onclick="event.stopPropagation()">
+            <h2 style="margin: 0 0 6px 0; color: #ff6b81;"><i class="fa-solid fa-qrcode"></i> 掃描回報今日心情</h2>
+            <p style="margin: 0; color: #777; font-size: 0.95rem;">資料採 P2P 直傳老師大屏，不會傳至其他地方</p>
+            <div id="qrcode-large"></div>
+            <div style="font-weight: bold; color: #555; margin-bottom: 16px;">房間代碼：<span id="modal-room-id">--</span></div>
+            <button class="btn-p2p" onclick="closeQrModal()" style="margin: 0 auto;">
+                <i class="fa-solid fa-xmark"></i> 關閉放大視窗
+            </button>
+        </div>
+    </div>
+
+    <!-- 學生手機端：P2P 連線與傳送狀態提示 -->
+    <section class="student-status-panel" id="student-p2p-panel">
+        <span class="status-badge status-connecting" id="student-status-badge">
+            <i class="fa-solid fa-spinner fa-spin"></i> 正在透過 P2P 連線至老師大屏...
+        </span>
+        <div class="student-delivery-msg" id="student-delivery-msg">
+            請點選下方心情卡片，你的回答將直接傳送至老師大屏！
+        </div>
+        <div style="display: flex; gap: 10px; flex-wrap: wrap; justify-content: center;">
+            <button class="btn-p2p secondary" id="btn-student-reconnect" onclick="reconnectToHost()" style="display: none;">
+                <i class="fa-solid fa-rotate-right"></i> 重新連線
+            </button>
+            <button class="btn-p2p secondary" onclick="switchStudentIdentity()" title="若多人共用同一台平板/手機時可點此切換">
+                <i class="fa-solid fa-user-plus"></i> 換下一位同學填寫
+            </button>
+        </div>
+    </section>
 
     <div class="weather-container">
         
@@ -495,9 +881,10 @@
         </div>
     </div>
 
-    <!-- 班級今日心情統計 -->
-    <div class="stats-panel">
+    <!-- 班級今日心情統計 (僅老師端大屏顯示) -->
+    <div class="stats-panel" id="stats-panel">
         <h3><i class="fa-solid fa-chart-column"></i> 今日班級心情累計統計</h3>
+        <div class="stats-summary" id="stats-summary">總計 0 人（掃碼 0 人 / 大屏點擊 0 次）</div>
         <div id="stats-container">
             <div class="stat-row">
                 <span class="stat-label"><i class="fa-solid fa-sun"></i> 1指 晴天</span>
@@ -543,7 +930,9 @@
     </footer>
 
     <script>
-        // 老師想對學生說的悄悄話
+        // ==========================================
+        // 基礎資料與模式判斷 (老師端大屏 vs 學生掃碼端)
+        // ==========================================
         const messages = {
             1: "☀️ 太棒了！今天你就像一顆小太陽，充滿朝氣！讓我們一起帶著這股活力，快快樂樂地學習吧！",
             2: "☁️ 狀態很平穩呢！這樣不疾不徐的步調非常棒。深呼吸一下，今天我們穩紮穩打地前進！",
@@ -552,9 +941,378 @@
             5: "⛅ 看到你的心情正在轉晴，老師真的非常高興！這代表你很有勇氣，正一步步克服困難，加油！"
         };
 
-        // 班級心情票數統計
-        let voteData = { 1: 0, 2: 0, 3: 0, 4: 0, 5: 0 };
+        const urlParams = new URLSearchParams(window.location.search);
+        const targetHostId = urlParams.get('host');
+        const isStudentMode = Boolean(targetHostId);
 
+        // WebRTC STUN 伺服器設定（協助跨網段 P2P 穿透）
+        const peerConfig = {
+            config: {
+                iceServers: [
+                    { urls: 'stun:stun.l.google.com:19302' },
+                    { urls: 'stun:stun1.l.google.com:19302' },
+                    { urls: 'stun:stun2.l.google.com:19302' }
+                ]
+            }
+        };
+
+        // 老師端狀態
+        let manualVotes = { 1: 0, 2: 0, 3: 0, 4: 0, 5: 0 };
+        let p2pVotes = new Map(); // studentId -> moodId (僅存於老師端記憶體)
+        let activeConnections = new Map(); // peerId -> DataConnection
+        let hostPeer = null;
+        let currentRoomId = '';
+        let currentRound = 1;
+        let customBaseUrl = '';
+        let toastTimer = null;
+
+        // 學生端狀態
+        let studentPeer = null;
+        let hostConn = null;
+        let studentId = '';
+        let pendingMoodToSend = null;
+        let connectTimeoutTimer = null;
+
+        // 初始化頁面模式
+        window.addEventListener('DOMContentLoaded', () => {
+            if (isStudentMode) {
+                initStudentMode();
+            } else {
+                initTeacherMode();
+            }
+        });
+
+        // ==========================================
+        // 老師端大屏 P2P 邏輯
+        // ==========================================
+        function generateRoomId() {
+            const chars = 'abcdefghjkmnpqrstuvwxyz23456789';
+            let code = '';
+            for (let i = 0; i < 6; i++) {
+                code += chars.charAt(Math.floor(Math.random() * chars.length));
+            }
+            return `gms-${code}`;
+        }
+
+        function initTeacherMode() {
+            // 若為同一分頁重整，嘗試沿用同一個房間代碼，減少重新掃碼麻煩
+            const savedRoom = sessionStorage.getItem('gms_host_room_id');
+            currentRoomId = savedRoom || generateRoomId();
+            sessionStorage.setItem('gms_host_room_id', currentRoomId);
+
+            if (window.location.protocol === 'file:') {
+                document.getElementById('file-protocol-warning').style.display = 'block';
+            }
+
+            setupHostPeer(currentRoomId);
+            renderQrCodes();
+        }
+
+        function getShareUrl() {
+            let baseUrl = customBaseUrl.trim();
+            if (!baseUrl) {
+                baseUrl = window.location.origin + window.location.pathname;
+                if (window.location.protocol === 'file:') {
+                    baseUrl = window.location.href.split('?')[0];
+                }
+            }
+            const separator = baseUrl.includes('?') ? '&' : '?';
+            return `${baseUrl}${separator}host=${encodeURIComponent(currentRoomId)}`;
+        }
+
+        function renderQrCodes() {
+            const shareUrl = getShareUrl();
+            document.getElementById('host-room-id').textContent = currentRoomId;
+            document.getElementById('modal-room-id').textContent = currentRoomId;
+
+            const smallBox = document.getElementById('qrcode-box');
+            smallBox.innerHTML = '';
+            new QRCode(smallBox, {
+                text: shareUrl,
+                width: 132,
+                height: 132,
+                colorDark: '#2c2c2c',
+                colorLight: '#ffffff',
+                correctLevel: QRCode.CorrectLevel.M
+            });
+
+            const largeBox = document.getElementById('qrcode-large');
+            largeBox.innerHTML = '';
+            new QRCode(largeBox, {
+                text: shareUrl,
+                width: 260,
+                height: 260,
+                colorDark: '#2c2c2c',
+                colorLight: '#ffffff',
+                correctLevel: QRCode.CorrectLevel.M
+            });
+        }
+
+        function setupHostPeer(roomId) {
+            if (hostPeer) {
+                try { hostPeer.destroy(); } catch (e) {}
+            }
+            activeConnections.clear();
+            updateConnectionCount();
+            setHostBadge('connecting', '<i class="fa-solid fa-spinner fa-spin"></i> 正在開啟 P2P 接收通道...');
+
+            hostPeer = new Peer(roomId, peerConfig);
+
+            hostPeer.on('open', (id) => {
+                currentRoomId = id;
+                sessionStorage.setItem('gms_host_room_id', id);
+                renderQrCodes();
+                setHostBadge('ready', '<i class="fa-solid fa-circle-check"></i> P2P 待機中，可掃碼回答');
+            });
+
+            hostPeer.on('connection', (conn) => {
+                activeConnections.set(conn.peer, conn);
+                updateConnectionCount();
+
+                conn.on('open', () => {
+                    conn.send({ type: 'welcome', round: currentRound });
+                });
+
+                conn.on('data', (data) => {
+                    if (!data || typeof data !== 'object') return;
+                    if (data.type === 'vote') {
+                        const moodId = Number(data.moodId);
+                        if (moodId >= 1 && moodId <= 5) {
+                            const sid = String(data.studentId || conn.peer);
+                            const isUpdate = p2pVotes.has(sid);
+                            p2pVotes.set(sid, moodId);
+                            updateStats();
+                            showLiveToast(isUpdate ? '🔄 有同學更新了今天的心情狀態！' : '✨ 收到 1 位同學透過 QR Code 傳來的心情！');
+                            if (conn.open) {
+                                conn.send({ type: 'ack', moodId: moodId, round: currentRound });
+                            }
+                        }
+                    }
+                });
+
+                conn.on('close', () => {
+                    activeConnections.delete(conn.peer);
+                    updateConnectionCount();
+                });
+
+                conn.on('error', () => {
+                    activeConnections.delete(conn.peer);
+                    updateConnectionCount();
+                });
+            });
+
+            hostPeer.on('disconnected', () => {
+                setHostBadge('connecting', '<i class="fa-solid fa-rotate fa-spin"></i> 訊號重新連線中...');
+                setTimeout(() => {
+                    if (hostPeer && !hostPeer.destroyed) {
+                        hostPeer.reconnect();
+                    }
+                }, 1500);
+            });
+
+            hostPeer.on('error', (err) => {
+                if (err.type === 'unavailable-id') {
+                    // 若原房間 ID 尚未釋放，自動換新 ID
+                    currentRoomId = generateRoomId();
+                    sessionStorage.setItem('gms_host_room_id', currentRoomId);
+                    setupHostPeer(currentRoomId);
+                } else {
+                    setHostBadge('error', '<i class="fa-solid fa-triangle-exclamation"></i> P2P 連線異常，請重整或更換房間');
+                }
+            });
+        }
+
+        function setHostBadge(state, htmlText) {
+            const badge = document.getElementById('host-status-badge');
+            badge.className = `status-badge status-${state}`;
+            badge.innerHTML = htmlText;
+        }
+
+        function updateConnectionCount() {
+            document.getElementById('connected-count').textContent = activeConnections.size;
+        }
+
+        function showLiveToast(text) {
+            const toast = document.getElementById('live-toast');
+            toast.textContent = text;
+            toast.style.opacity = '1';
+            clearTimeout(toastTimer);
+            toastTimer = setTimeout(() => {
+                toast.style.opacity = '0.35';
+            }, 3500);
+        }
+
+        function recreateHostRoom() {
+            currentRoomId = generateRoomId();
+            sessionStorage.setItem('gms_host_room_id', currentRoomId);
+            setupHostPeer(currentRoomId);
+            renderQrCodes();
+            showLiveToast('🆕 已產生新的房間代碼與 QR Code！');
+        }
+
+        function applyCustomBaseUrl() {
+            const input = document.getElementById('custom-base-url');
+            customBaseUrl = input.value.trim();
+            renderQrCodes();
+            showLiveToast('✅ 已依據輸入網址更新 QR Code！');
+        }
+
+        function copyShareUrl() {
+            const shareUrl = getShareUrl();
+            if (navigator.clipboard && navigator.clipboard.writeText) {
+                navigator.clipboard.writeText(shareUrl).then(() => {
+                    showLiveToast('📋 已複製填寫網址到剪貼簿！');
+                }).catch(() => {
+                    prompt('請複製以下連結提供給學生：', shareUrl);
+                });
+            } else {
+                prompt('請複製以下連結提供給學生：', shareUrl);
+            }
+        }
+
+        function openQrModal() {
+            document.getElementById('qr-modal').classList.add('show');
+        }
+
+        function closeQrModal() {
+            document.getElementById('qr-modal').classList.remove('show');
+        }
+
+        // ==========================================
+        // 學生手機端 P2P 邏輯
+        // ==========================================
+        function getOrCreateStudentId() {
+            let sid = sessionStorage.getItem('gms_student_id');
+            if (!sid) {
+                sid = 'stu-' + Math.random().toString(36).substring(2, 10);
+                sessionStorage.setItem('gms_student_id', sid);
+            }
+            return sid;
+        }
+
+        function initStudentMode() {
+            studentId = getOrCreateStudentId();
+
+            // 隱藏老師端專用區塊，顯示學生端狀態條
+            document.getElementById('teacher-p2p-panel').style.display = 'none';
+            document.getElementById('stats-panel').style.display = 'none';
+            document.getElementById('student-p2p-panel').style.display = 'flex';
+            document.getElementById('header-subtitle').textContent = '點選你現在的心情天氣，回答將直接傳送給老師的大屏！';
+            document.getElementById('feedback-content').textContent = '點選上方的氣象卡，看看老師想對你說什麼，並同步回報心情！';
+
+            setupStudentPeer();
+        }
+
+        function setupStudentPeer() {
+            if (studentPeer) {
+                try { studentPeer.destroy(); } catch (e) {}
+            }
+            setStudentBadge('connecting', '<i class="fa-solid fa-spinner fa-spin"></i> 正在建立 P2P 安全連線...');
+            document.getElementById('btn-student-reconnect').style.display = 'none';
+
+            studentPeer = new Peer(peerConfig);
+
+            studentPeer.on('open', () => {
+                connectToHost();
+            });
+
+            studentPeer.on('error', () => {
+                setStudentBadge('error', '<i class="fa-solid fa-triangle-exclamation"></i> 無法連上老師大屏，請確認大屏是否開啟');
+                document.getElementById('btn-student-reconnect').style.display = 'inline-flex';
+            });
+        }
+
+        function connectToHost() {
+            clearTimeout(connectTimeoutTimer);
+            setStudentBadge('connecting', '<i class="fa-solid fa-spinner fa-spin"></i> 正在連線至老師大屏...');
+
+            hostConn = studentPeer.connect(targetHostId, { reliable: true });
+
+            // 若超過 10 秒未連上，提供重試按鈕
+            connectTimeoutTimer = setTimeout(() => {
+                if (!hostConn || !hostConn.open) {
+                    setStudentBadge('error', '<i class="fa-solid fa-clock"></i> 連線逾時，請檢查網路或重新連線');
+                    document.getElementById('btn-student-reconnect').style.display = 'inline-flex';
+                }
+            }, 10000);
+
+            hostConn.on('open', () => {
+                clearTimeout(connectTimeoutTimer);
+                setStudentBadge('ready', '<i class="fa-solid fa-shield-halved"></i> 已透過 P2P 直連老師大屏（不傳至其他地方）');
+                document.getElementById('btn-student-reconnect').style.display = 'none';
+
+                if (pendingMoodToSend !== null) {
+                    sendVoteToHost(pendingMoodToSend);
+                    pendingMoodToSend = null;
+                }
+            });
+
+            hostConn.on('data', (data) => {
+                if (!data || typeof data !== 'object') return;
+                if (data.type === 'ack') {
+                    document.getElementById('student-delivery-msg').innerHTML =
+                        '<span style="color:#2e7d32;"><i class="fa-solid fa-circle-check"></i> 已寫入老師的大屏！（若要修改，直接點選其他卡片即可）</span>';
+                } else if (data.type === 'reset') {
+                    document.querySelectorAll('.mood-card').forEach(card => card.classList.remove('active'));
+                    document.getElementById('student-delivery-msg').textContent = '老師已開始新一輪統計，請重新點選心情卡片！';
+                    document.getElementById('feedback-content').textContent = '點選上方的氣象卡，看看老師想對你說什麼，並同步回報心情！';
+                }
+            });
+
+            hostConn.on('close', () => {
+                setStudentBadge('error', '<i class="fa-solid fa-link-slash"></i> 與老師大屏的連線已中斷');
+                document.getElementById('btn-student-reconnect').style.display = 'inline-flex';
+            });
+
+            hostConn.on('error', () => {
+                setStudentBadge('error', '<i class="fa-solid fa-triangle-exclamation"></i> P2P 連線失敗，請點擊重新連線');
+                document.getElementById('btn-student-reconnect').style.display = 'inline-flex';
+            });
+        }
+
+        function reconnectToHost() {
+            if (studentPeer && !studentPeer.destroyed && studentPeer.open) {
+                connectToHost();
+            } else {
+                setupStudentPeer();
+            }
+        }
+
+        function setStudentBadge(state, htmlText) {
+            const badge = document.getElementById('student-status-badge');
+            badge.className = `status-badge status-${state}`;
+            badge.innerHTML = htmlText;
+        }
+
+        function sendVoteToHost(moodId) {
+            if (hostConn && hostConn.open) {
+                document.getElementById('student-delivery-msg').innerHTML =
+                    '<i class="fa-solid fa-paper-plane"></i> 正在傳送至老師大屏...';
+                hostConn.send({
+                    type: 'vote',
+                    studentId: studentId,
+                    moodId: moodId,
+                    timestamp: Date.now()
+                });
+            } else {
+                pendingMoodToSend = moodId;
+                document.getElementById('student-delivery-msg').innerHTML =
+                    '<span style="color:#f57f17;"><i class="fa-solid fa-hourglass-half"></i> 等待連線建立，連線完成後將自動送出...</span>';
+                reconnectToHost();
+            }
+        }
+
+        function switchStudentIdentity() {
+            studentId = 'stu-' + Math.random().toString(36).substring(2, 10);
+            sessionStorage.setItem('gms_student_id', studentId);
+            document.querySelectorAll('.mood-card').forEach(card => card.classList.remove('active'));
+            document.getElementById('student-delivery-msg').textContent = '已切換為下一位同學！請點選你的心情卡片。';
+            document.getElementById('feedback-content').textContent = '點選上方的氣象卡，看看老師想對你說什麼，並同步回報心情！';
+        }
+
+        // ==========================================
+        // 共用互動與統計邏輯
+        // ==========================================
         function selectMood(moodId) {
             document.querySelectorAll('.mood-card').forEach(card => {
                 card.classList.remove('active');
@@ -569,31 +1327,65 @@
                 feedbackBox.style.opacity = 1;
             }, 150);
 
-            voteData[moodId]++;
-            updateStats();
+            if (isStudentMode) {
+                sendVoteToHost(moodId);
+            } else {
+                manualVotes[moodId]++;
+                updateStats();
+            }
         }
 
         function updateStats() {
-            let totalVotes = Object.values(voteData).reduce((a, b) => a + b, 0);
-            
+            const combined = { 1: 0, 2: 0, 3: 0, 4: 0, 5: 0 };
+            let manualTotal = 0;
+
+            for (let i = 1; i <= 5; i++) {
+                combined[i] = manualVotes[i];
+                manualTotal += manualVotes[i];
+            }
+
+            p2pVotes.forEach((moodId) => {
+                if (combined[moodId] !== undefined) {
+                    combined[moodId]++;
+                }
+            });
+
+            const p2pTotal = p2pVotes.size;
+            const totalVotes = manualTotal + p2pTotal;
+
+            document.getElementById('p2p-vote-count').textContent = p2pTotal;
+            document.getElementById('stats-summary').textContent =
+                `總計 ${totalVotes} 人（掃碼 ${p2pTotal} 人 / 大屏點擊 ${manualTotal} 次）`;
+
             for (let i = 1; i <= 5; i++) {
                 const countSpan = document.getElementById(`count-${i}`);
                 const progressBar = document.getElementById(`bar-${i}`);
                 
-                countSpan.innerText = `${voteData[i]} 人`;
+                countSpan.innerText = `${combined[i]} 人`;
                 
-                let percentage = totalVotes > 0 ? (voteData[i] / totalVotes) * 100 : 0;
+                let percentage = totalVotes > 0 ? (combined[i] / totalVotes) * 100 : 0;
                 progressBar.style.width = `${percentage}%`;
             }
         }
 
         function resetStats() {
-            voteData = { 1: 0, 2: 0, 3: 0, 4: 0, 5: 0 };
+            manualVotes = { 1: 0, 2: 0, 3: 0, 4: 0, 5: 0 };
+            p2pVotes.clear();
+            currentRound++;
             updateStats();
+
+            // 通知目前仍連線中的學生手機進入新一輪
+            activeConnections.forEach((conn) => {
+                if (conn && conn.open) {
+                    conn.send({ type: 'reset', round: currentRound });
+                }
+            });
+
             document.querySelectorAll('.mood-card').forEach(card => {
                 card.classList.remove('active');
             });
             document.getElementById('feedback-content').innerHTML = "點擊上方的氣象卡，看看 GongMinShen 老師想對你說什麼吧！";
+            showLiveToast('🔄 已重置所有統計數據！');
         }
 
         // ==========================================
@@ -621,7 +1413,6 @@
             const clientY = e.type === 'touchstart' ? e.touches[0].clientY : e.clientY;
             
             const rect = mascot.getBoundingClientRect();
-            // 計算滑鼠在吉祥物元件內部的相對偏移位置，確保拖曳時滑鼠維持在原處
             startX = clientX - rect.left;
             startY = clientY - rect.top;
             
@@ -637,7 +1428,6 @@
             let x = clientX - startX;
             let y = clientY - startY;
             
-            // 視窗邊界判定，防止吉祥物被拖出螢幕外面
             const rect = mascot.getBoundingClientRect();
             const minX = 0;
             const minY = 0;
@@ -649,7 +1439,7 @@
             
             mascot.style.left = `${x}px`;
             mascot.style.top = `${y}px`;
-            mascot.style.bottom = 'auto'; // 取消原先底部的 fixed 屬性定位
+            mascot.style.bottom = 'auto';
             mascot.style.right = 'auto';
             
             if (e.type === 'touchmove') e.preventDefault();
