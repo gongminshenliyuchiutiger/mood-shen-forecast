@@ -45,7 +45,7 @@
             text-align: center;
             margin-bottom: 20px;
             width: 100%;
-            max-width: 900px;
+            max-width: 960px;
         }
 
         header h1 {
@@ -378,7 +378,7 @@
             border-radius: 24px;
             padding: 22px;
             width: 100%;
-            max-width: 540px;
+            max-width: 560px;
             max-height: 88vh;
             overflow-y: auto;
             box-shadow: 0 20px 50px rgba(0, 0, 0, 0.25);
@@ -534,24 +534,24 @@
         }
 
         .student-name-row input:focus { border-color: var(--accent-color); }
-        .student-delivery-msg { font-size: 0.9rem; font-weight: bold; color: #4a4a4a; }
+        .student-delivery-msg { font-size: 0.9rem; font-weight: bold; color: #4a4a4a; line-height: 1.4; }
 
         /* ==========================================
-           氣象卡片容器
+           氣象卡片容器 (6張響應式網格: 桌機6欄 -> 平板3x2 -> 手機2x3)
            ========================================== */
         .weather-container {
             display: grid;
-            grid-template-columns: repeat(5, 1fr);
+            grid-template-columns: repeat(6, 1fr);
             gap: 16px;
             width: 100%;
-            max-width: 1080px;
+            max-width: 1180px;
             margin-bottom: 28px;
         }
 
         .mood-card {
             background: white;
             border-radius: 22px;
-            padding: 22px 14px;
+            padding: 20px 12px;
             text-align: center;
             box-shadow: var(--card-shadow);
             transition: all 0.3s cubic-bezier(0.175, 0.885, 0.32, 1.275);
@@ -571,7 +571,7 @@
             background: var(--accent-color);
             color: white;
             font-weight: bold;
-            font-size: 0.95rem;
+            font-size: 0.92rem;
             padding: 4px 9px;
             border-radius: 20px;
             display: flex;
@@ -580,10 +580,10 @@
             box-shadow: 0 4px 10px rgba(255, 107, 129, 0.3);
         }
 
-        .avatar-box { width: 110px; height: 110px; margin: 12px auto 8px auto; position: relative; }
+        .avatar-box { width: 104px; height: 104px; margin: 14px auto 8px auto; position: relative; }
         .avatar-box svg { width: 100%; height: 100%; }
-        .mood-title { font-size: 1.3rem; font-weight: bold; margin: 8px 0 4px 0; color: #2c2c2c; }
-        .mood-desc { font-size: 0.86rem; color: #8a8a8a; margin: 0; line-height: 1.35; }
+        .mood-title { font-size: 1.24rem; font-weight: bold; margin: 8px 0 4px 0; color: #2c2c2c; }
+        .mood-desc { font-size: 0.84rem; color: #8a8a8a; margin: 0; line-height: 1.35; }
 
         .dashboard {
             width: 100%;
@@ -704,26 +704,38 @@
             100% { filter: drop-shadow(0 0 8px #ff007f) drop-shadow(0 0 20px #ff007f); }
         }
 
+        /* 各天氣代表色 */
         .color-sunny { background: #ffd54f; }
         .color-cloudy { background: #b0bec5; }
         .color-rainy { background: #64b5f6; }
         .color-foggy { background: #cfd8dc; }
         .color-turning { background: #ffb74d; }
+        .color-storm { background: #ef9a9a; }
 
-        @media (max-width: 960px) {
-            .weather-container { grid-template-columns: repeat(3, 1fr); gap: 14px; }
+        /* ==========================================
+           響應式設計斷點 (平板 3x2 / 手機 2x3)
+           ========================================== */
+        @media (max-width: 1120px) {
+            .weather-container {
+                grid-template-columns: repeat(3, 1fr);
+                max-width: 820px;
+                gap: 16px;
+            }
         }
 
         @media (max-width: 600px) {
-            body { padding: 12px 12px 84px 12px; }
+            body { padding: 12px 12px 86px 12px; }
             header { margin-bottom: 14px; }
             header h1 { font-size: 1.5rem; }
             header p { font-size: 0.9rem; }
-            .weather-container { grid-template-columns: repeat(2, 1fr); gap: 10px; margin-bottom: 18px; }
+            .weather-container {
+                grid-template-columns: repeat(2, 1fr);
+                gap: 10px;
+                margin-bottom: 18px;
+            }
             .mood-card { padding: 16px 8px; border-radius: 18px; }
-            .mood-card:last-child { grid-column: 1 / -1; width: calc(50% - 5px); justify-self: center; }
             .finger-badge { top: 8px; left: 8px; font-size: 0.82rem; padding: 3px 8px; }
-            .avatar-box { width: 80px; height: 80px; margin: 10px auto 6px auto; }
+            .avatar-box { width: 78px; height: 78px; margin: 12px auto 6px auto; }
             .mood-title { font-size: 1.12rem; }
             .mood-desc { font-size: 0.78rem; }
             .dashboard, .stats-panel { padding: 16px 14px; border-radius: 18px; }
@@ -738,6 +750,15 @@
             #scan-fab i { font-size: 1.25rem; }
             #scan-fab .fab-label { font-size: 0.6rem; }
             #mascot-container { width: 68px; height: 68px; bottom: 12px; left: 12px; }
+        }
+
+        @media (max-width: 380px) {
+            header h1 { font-size: 1.35rem; }
+            .avatar-box { width: 68px; height: 68px; }
+            .mood-title { font-size: 1.02rem; }
+            .mood-desc { font-size: 0.74rem; }
+            .stat-label { width: 80px; font-size: 0.8rem; }
+            .stat-eye-hint { display: none; }
         }
     </style>
 </head>
@@ -967,6 +988,36 @@
             <div class="mood-desc">正在變好<br>重新出發，有信心！</div>
         </div>
 
+        <!-- 6指 雷雨 -->
+        <div class="mood-card" onclick="selectMood(6)" id="card-6">
+            <div class="finger-badge"><i class="fa-solid fa-cloud-bolt"></i> 6</div>
+            <div class="avatar-box">
+                <svg viewBox="0 0 100 100">
+                    <!-- 閃電與烏雲 -->
+                    <polygon points="83,8 75,21 82,21 77,33 91,18 83,18" fill="#ffca28"/>
+                    <path d="M 10 25 Q 14 17 22 20 Q 30 20 28 27 Q 20 30 10 27 Z" fill="#90a4ae"/>
+                    <!-- Q版臉部 -->
+                    <circle cx="50" cy="55" r="28" fill="#ffe0b2"/>
+                    <!-- 灰色衣服 -->
+                    <path d="M 30 83 Q 50 78 70 83 L 70 100 L 30 100 Z" fill="#b0bec5"/>
+                    <text x="50" y="93" font-size="6" fill="#455a64" text-anchor="middle" font-weight="bold">GMS</text>
+                    <!-- 深色斜瀏海長髮 -->
+                    <path d="M 22 55 Q 22 25 50 25 Q 78 25 78 55 Q 78 85 75 85 Q 72 40 50 35 Q 25 40 25 85" fill="#212121"/>
+                    <!-- 皺眉緊繃眼 -->
+                    <path d="M 36 47 L 45 52" stroke="#212121" stroke-width="2.5" stroke-linecap="round"/>
+                    <path d="M 64 47 L 55 52" stroke="#212121" stroke-width="2.5" stroke-linecap="round"/>
+                    <circle cx="41" cy="55" r="2.2" fill="#212121"/>
+                    <circle cx="59" cy="55" r="2.2" fill="#212121"/>
+                    <!-- 氣噗噗臉紅與鋸齒嘴 -->
+                    <circle cx="33" cy="61" r="4" fill="#ef5350" opacity="0.55"/>
+                    <circle cx="67" cy="61" r="4" fill="#ef5350" opacity="0.55"/>
+                    <path d="M 44 66 L 47 63 L 50 66 L 53 63 L 56 66" stroke="#212121" stroke-width="2.2" fill="none" stroke-linecap="round" stroke-linejoin="round"/>
+                </svg>
+            </div>
+            <div class="mood-title">雷雨</div>
+            <div class="mood-desc">壓力山大<br>有點煩躁或好緊張！</div>
+        </div>
+
     </div>
 
     <!-- 互動回饋看板 -->
@@ -1012,6 +1063,12 @@
                 <span class="stat-count" id="count-5">0 人</span>
                 <i class="fa-solid fa-eye stat-eye-hint"></i>
             </div>
+            <div class="stat-row" onclick="openRosterModal(6)" title="點開查看名單">
+                <span class="stat-label"><i class="fa-solid fa-cloud-bolt" style="color:#e57373;"></i> 6指 雷雨</span>
+                <div class="progress-bar-bg"><div class="progress-bar-fill color-storm" id="bar-6"></div></div>
+                <span class="stat-count" id="count-6">0 人</span>
+                <i class="fa-solid fa-eye stat-eye-hint"></i>
+            </div>
         </div>
 
         <div class="stats-actions">
@@ -1049,7 +1106,8 @@
             2: { name: '多雲', icon: 'fa-cloud', color: '#78909c', bg: '#eceff1' },
             3: { name: '陣雨', icon: 'fa-cloud-showers-heavy', color: '#039be5', bg: '#e1f5fe' },
             4: { name: '起霧', icon: 'fa-smog', color: '#90a4ae', bg: '#f5f7f8' },
-            5: { name: '多雲轉晴', icon: 'fa-cloud-sun', color: '#fb8c00', bg: '#fff3e0' }
+            5: { name: '多雲轉晴', icon: 'fa-cloud-sun', color: '#fb8c00', bg: '#fff3e0' },
+            6: { name: '雷雨', icon: 'fa-cloud-bolt', color: '#e57373', bg: '#ffebee' }
         };
 
         const messages = {
@@ -1057,7 +1115,8 @@
             2: '<i class="fa-solid fa-cloud" style="color:#90a4ae;"></i> 狀態很平穩呢！深呼吸一下，今天我們穩紮穩打地前進！',
             3: '<i class="fa-solid fa-cloud-showers-heavy" style="color:#4fc3f7;"></i> 下起小雨沒關係，老師陪著你。想聊聊或休息隨時舉手喔！',
             4: '<i class="fa-solid fa-smog" style="color:#b0bec5;"></i> 有點糊塗想睡嗎？動動肩膀、喝口水，慢慢就會清醒囉！',
-            5: '<i class="fa-solid fa-cloud-sun" style="color:#ffa726;"></i> 心情正在轉晴太棒了！你很有勇氣，繼續加油喔！'
+            5: '<i class="fa-solid fa-cloud-sun" style="color:#ffa726;"></i> 心情正在轉晴太棒了！你很有勇氣，繼續加油喔！',
+            6: '<i class="fa-solid fa-cloud-bolt" style="color:#e57373;"></i> 心裡好像有閃電和烏雲對不對？先暫停一下、做三次深呼吸，需要幫忙隨時跟老師說喔！'
         };
 
         const urlParams = new URLSearchParams(window.location.search);
@@ -1065,7 +1124,6 @@
         const targetRoomKey = urlParams.get('k') || '';
         const isStudentMode = Boolean(targetHostId);
 
-        // 多組加密 WebSocket 通道 (Port 443 優先，穿透 4G+ 與學校防火牆)
         const RELAY_ENDPOINTS = [
             { name: 'eclipse', url: 'wss://mqtt.eclipseprojects.io:443/mqtt' },
             { name: 'emqx', url: 'wss://broker.emqx.io:8084/mqtt' },
@@ -1073,7 +1131,7 @@
         ];
 
         // 老師端狀態
-        let manualVotes = { 1: 0, 2: 0, 3: 0, 4: 0, 5: 0 };
+        let manualVotes = { 1: 0, 2: 0, 3: 0, 4: 0, 5: 0, 6: 0 };
         let scanVotes = new Map();
         let currentRoomId = '';
         let currentRoomKey = '';
@@ -1086,12 +1144,12 @@
         let resetArmed = false;
         let resetArmedTimer = null;
 
-        let hostClients = []; // { name, client, connected }
-        let activeStudentsMap = new Map(); // studentId -> { brokerName, lastSeen }
+        let hostClients = [];
+        let activeStudentsMap = new Map();
         let hostPruneTimer = null;
 
         // 學生端狀態
-        let studentClients = []; // { name, client, connected }
+        let studentClients = [];
         let activeStudentClient = null;
         let studentId = '';
         let lastSelectedMood = null;
@@ -1120,11 +1178,7 @@
                 const rawBytes = new TextEncoder().encode(`gms-mood-e2ee::${roomId}::${secret}`);
                 const hash = await window.crypto.subtle.digest('SHA-256', rawBytes);
                 cachedCryptoKey = await window.crypto.subtle.importKey(
-                    'raw',
-                    hash,
-                    { name: 'AES-GCM' },
-                    false,
-                    ['encrypt', 'decrypt']
+                    'raw', hash, { name: 'AES-GCM' }, false, ['encrypt', 'decrypt']
                 );
                 return cachedCryptoKey;
             } catch (e) {
@@ -1149,7 +1203,6 @@
             const jsonText = JSON.stringify(obj);
             const key = await getAesKey(roomId, secret);
             if (!key) {
-                // 非安全環境測試用備援編碼
                 return JSON.stringify({ p: btoa(unescape(encodeURIComponent(jsonText))) });
             }
             const iv = window.crypto.getRandomValues(new Uint8Array(12));
@@ -1173,8 +1226,7 @@
                 const iv = base64ToBytes(parsed.iv);
                 const ct = base64ToBytes(parsed.ct);
                 const plainBuf = await window.crypto.subtle.decrypt({ name: 'AES-GCM', iv }, key, ct);
-                const plainText = new TextDecoder().decode(plainBuf);
-                return JSON.parse(plainText);
+                return JSON.parse(new TextDecoder().decode(plainBuf));
             } catch (e) {
                 return null;
             }
@@ -1187,10 +1239,7 @@
             return out;
         }
 
-        function makeClientId(prefix) {
-            return `${prefix}_${randomCode(8)}_${Date.now().toString(36)}`;
-        }
-
+        function makeClientId(prefix) { return `${prefix}_${randomCode(8)}_${Date.now().toString(36)}`; }
         function topicHostInbox(roomId) { return `gms-v3/${roomId}/h`; }
         function topicStudentBox(roomId, sid) { return `gms-v3/${roomId}/s/${sid}`; }
         function topicBroadcast(roomId) { return `gms-v3/${roomId}/b`; }
@@ -1200,7 +1249,7 @@
         // ==========================================
         function saveHostMoodState() {
             try {
-                sessionStorage.setItem('mood_host_state_v1', JSON.stringify({
+                sessionStorage.setItem('mood_host_state_v2', JSON.stringify({
                     manualVotes,
                     scanVotes: Array.from(scanVotes.values()),
                     currentRound
@@ -1210,18 +1259,18 @@
 
         function loadHostMoodState() {
             try {
-                const raw = sessionStorage.getItem('mood_host_state_v1');
+                const raw = sessionStorage.getItem('mood_host_state_v2');
                 if (!raw) return;
                 const parsed = JSON.parse(raw);
                 if (parsed && parsed.manualVotes) {
-                    for (let i = 1; i <= 5; i++) {
+                    for (let i = 1; i <= 6; i++) {
                         manualVotes[i] = Math.max(0, parseInt(parsed.manualVotes[i], 10) || 0);
                     }
                 }
                 if (parsed && Array.isArray(parsed.scanVotes)) {
                     scanVotes.clear();
                     parsed.scanVotes.forEach(item => {
-                        if (item && item.studentId && item.moodId >= 1 && item.moodId <= 5) {
+                        if (item && item.studentId && item.moodId >= 1 && item.moodId <= 6) {
                             scanVotes.set(item.studentId, item);
                         }
                     });
@@ -1248,9 +1297,7 @@
             setupHostTransports();
 
             document.addEventListener('visibilitychange', () => {
-                if (!document.hidden && !hostClients.some(c => c.connected)) {
-                    setupHostTransports();
-                }
+                if (!document.hidden && !hostClients.some(c => c.connected)) setupHostTransports();
             });
         }
 
@@ -1258,9 +1305,7 @@
             let baseUrl = customBaseUrl.trim();
             if (!baseUrl) {
                 baseUrl = window.location.origin + window.location.pathname;
-                if (window.location.protocol === 'file:') {
-                    baseUrl = window.location.href.split('?')[0];
-                }
+                if (window.location.protocol === 'file:') baseUrl = window.location.href.split('?')[0];
             }
             const separator = baseUrl.includes('?') ? '&' : '?';
             return `${baseUrl}${separator}host=${encodeURIComponent(currentRoomId)}&k=${encodeURIComponent(currentRoomKey)}`;
@@ -1377,9 +1422,7 @@
 
         function teardownHostTransports() {
             clearInterval(hostPruneTimer);
-            hostClients.forEach(item => {
-                try { item.client.end(true); } catch (e) {}
-            });
+            hostClients.forEach(item => { try { item.client.end(true); } catch (e) {} });
             hostClients = [];
         }
 
@@ -1417,9 +1460,7 @@
                         }
                     });
 
-                    client.on('error', () => {
-                        entry.connected = false;
-                    });
+                    client.on('error', () => { entry.connected = false; });
 
                     client.on('message', async (_topic, payloadBuf) => {
                         const msg = await decryptMessage(payloadBuf.toString(), currentRoomId, currentRoomKey);
@@ -1442,9 +1483,7 @@
             const cipher = await encryptMessage({ type: 'reset', round: currentRound }, currentRoomId, currentRoomKey);
             const bTopic = topicBroadcast(currentRoomId);
             hostClients.forEach(entry => {
-                if (entry.connected) {
-                    entry.client.publish(bTopic, cipher, { qos: 0, retain: false });
-                }
+                if (entry.connected) entry.client.publish(bTopic, cipher, { qos: 0, retain: false });
             });
         }
 
@@ -1473,7 +1512,7 @@
 
             if (data.type === 'vote') {
                 const moodId = Number(data.moodId);
-                if (!(moodId >= 1 && moodId <= 5)) return;
+                if (!(moodId >= 1 && moodId <= 6)) return;
 
                 const cleanName = String(data.name || '').trim().slice(0, 20) || '匿名同學';
                 const isUpdate = scanVotes.has(sid);
@@ -1565,12 +1604,12 @@
 
         function renderRosterModalContent() {
             const allEntries = Array.from(scanVotes.values());
-            const countsByMood = { 1: 0, 2: 0, 3: 0, 4: 0, 5: 0 };
+            const countsByMood = { 1: 0, 2: 0, 3: 0, 4: 0, 5: 0, 6: 0 };
             allEntries.forEach(item => { if (countsByMood[item.moodId] !== undefined) countsByMood[item.moodId]++; });
 
             const tabsEl = document.getElementById('roster-filter-tabs');
             let tabsHtml = `<button type="button" class="filter-tab ${currentRosterFilter === 0 ? 'active' : ''}" onclick="setRosterFilter(0)"><i class="fa-solid fa-layer-group"></i> 全部 (${allEntries.length})</button>`;
-            for (let i = 1; i <= 5; i++) {
+            for (let i = 1; i <= 6; i++) {
                 const meta = moodMeta[i];
                 tabsHtml += `<button type="button" class="filter-tab ${currentRosterFilter === i ? 'active' : ''}" onclick="setRosterFilter(${i})"><i class="fa-solid ${meta.icon}" style="${currentRosterFilter === i ? '' : `color:${meta.color}`}"></i> ${meta.name} (${countsByMood[i]})</button>`;
             }
@@ -1610,7 +1649,7 @@
         function exportJson() {
             const payload = {
                 app: '神麼心情氣象臺系統',
-                version: 3,
+                version: 4,
                 exportedAt: new Date().toISOString(),
                 manualVotes: { ...manualVotes },
                 scanResponses: Array.from(scanVotes.values())
@@ -1642,12 +1681,12 @@
                     const parsed = JSON.parse(e.target.result);
                     if (!parsed || typeof parsed !== 'object') throw new Error('格式不正確');
 
-                    const nextManual = { 1: 0, 2: 0, 3: 0, 4: 0, 5: 0 };
+                    const nextManual = { 1: 0, 2: 0, 3: 0, 4: 0, 5: 0, 6: 0 };
                     let hasValid = false;
 
                     if (parsed.manualVotes && typeof parsed.manualVotes === 'object') {
                         hasValid = true;
-                        for (let i = 1; i <= 5; i++) {
+                        for (let i = 1; i <= 6; i++) {
                             const val = parseInt(parsed.manualVotes[i], 10);
                             nextManual[i] = Number.isFinite(val) && val > 0 ? val : 0;
                         }
@@ -1659,7 +1698,7 @@
                         parsed.scanResponses.forEach((item, idx) => {
                             if (!item || typeof item !== 'object') return;
                             const moodId = Number(item.moodId);
-                            if (moodId >= 1 && moodId <= 5) {
+                            if (moodId >= 1 && moodId <= 6) {
                                 const sid = String(item.studentId || `imported-${idx}-${Date.now()}`);
                                 const name = String(item.name || '').trim().slice(0, 20) || '匿名同學';
                                 const updatedAt = item.updatedAt || new Date().toISOString();
@@ -1688,7 +1727,7 @@
         }
 
         // ==========================================
-        // 學生手機端邏輯 (4G+ / 校園網 100% 加密 WSS 直連)
+        // 學生手機端邏輯 (4G+ / 校園網加密直連)
         // ==========================================
         function getOrCreateStudentId() {
             let sid = sessionStorage.getItem('gms_student_id');
@@ -1744,9 +1783,7 @@
             clearTimeout(studentTimeoutTimer);
             clearInterval(studentHeartbeatTimer);
             activeStudentClient = null;
-            studentClients.forEach(item => {
-                try { item.client.end(true); } catch (e) {}
-            });
+            studentClients.forEach(item => { try { item.client.end(true); } catch (e) {} });
             studentClients = [];
         }
 
@@ -1820,9 +1857,7 @@
                         }
                     });
 
-                    client.on('error', () => {
-                        entry.connected = false;
-                    });
+                    client.on('error', () => { entry.connected = false; });
                 } catch (e) {}
             });
 
@@ -1843,7 +1878,6 @@
             document.getElementById('btn-student-reconnect').style.display = 'none';
 
             if (isFirst) {
-                // 關閉其餘未選用的通道，節省手機電力
                 const unused = studentClients.filter(c => c !== entry);
                 studentClients = [entry];
                 unused.forEach(c => { try { c.client.end(true); } catch (e) {} });
@@ -1864,20 +1898,14 @@
             clearInterval(studentHeartbeatTimer);
             studentHeartbeatTimer = setInterval(async () => {
                 if (!activeStudentClient || !activeStudentClient.connected) return;
-                if (Date.now() - lastPongAt > 32000) {
-                    reconnectToHost(false);
-                    return;
-                }
+                if (Date.now() - lastPongAt > 32000) { reconnectToHost(false); return; }
                 const cipher = await encryptMessage({ type: 'ping', studentId, round: localRound }, targetHostId, targetRoomKey);
                 activeStudentClient.client.publish(topicHostInbox(targetHostId), cipher, { qos: 0, retain: false });
             }, 12000);
         }
 
         async function verifyStudentConnection() {
-            if (!activeStudentClient || !activeStudentClient.connected) {
-                reconnectToHost(false);
-                return;
-            }
+            if (!activeStudentClient || !activeStudentClient.connected) { reconnectToHost(false); return; }
             const cipher = await encryptMessage({ type: 'ping', studentId, round: localRound }, targetHostId, targetRoomKey);
             activeStudentClient.client.publish(topicHostInbox(targetHostId), cipher, { qos: 0, retain: false });
         }
@@ -1961,7 +1989,7 @@
         }
 
         // ==========================================
-        // 共用互動與統計邏輯
+        // 共用互動與統計邏輯 (1~6 心情)
         // ==========================================
         function selectMood(moodId) {
             document.querySelectorAll('.mood-card').forEach(card => card.classList.remove('active'));
@@ -1985,10 +2013,10 @@
         }
 
         function updateStats() {
-            const combined = { 1: 0, 2: 0, 3: 0, 4: 0, 5: 0 };
+            const combined = { 1: 0, 2: 0, 3: 0, 4: 0, 5: 0, 6: 0 };
             let manualTotal = 0;
 
-            for (let i = 1; i <= 5; i++) {
+            for (let i = 1; i <= 6; i++) {
                 combined[i] = manualVotes[i];
                 manualTotal += manualVotes[i];
             }
@@ -2005,7 +2033,7 @@
             document.getElementById('stats-summary').textContent =
                 `總計 ${totalVotes} 人（掃碼 ${scanTotal} / 點擊 ${manualTotal}）`;
 
-            for (let i = 1; i <= 5; i++) {
+            for (let i = 1; i <= 6; i++) {
                 const countSpan = document.getElementById(`count-${i}`);
                 const progressBar = document.getElementById(`bar-${i}`);
                 countSpan.innerText = `${combined[i]} 人`;
@@ -2030,7 +2058,7 @@
             clearTimeout(resetArmedTimer);
             btn.innerHTML = '<i class="fa-solid fa-rotate-right"></i> 重置';
 
-            manualVotes = { 1: 0, 2: 0, 3: 0, 4: 0, 5: 0 };
+            manualVotes = { 1: 0, 2: 0, 3: 0, 4: 0, 5: 0, 6: 0 };
             scanVotes.clear();
             currentRound++;
             updateStats();
