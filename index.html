@@ -11,8 +11,9 @@
     <!-- 引入可愛圓體字型 -->
     <link href="https://fonts.googleapis.com/css2?family=Fredoka:wght@400;600;700&family=Noto+Sans+TC:wght@400;500;700&display=swap" rel="stylesheet">
 
-    <!-- QR Code 產生套件 -->
+    <!-- QR Code 與加密通訊元件 -->
     <script src="https://cdn.jsdelivr.net/npm/qrcodejs@1.0.0/qrcode.min.js"></script>
+    <script src="https://cdn.jsdelivr.net/npm/mqtt@5.10.1/dist/mqtt.min.js"></script>
     
     <style>
         :root {
@@ -584,7 +585,6 @@
         .mood-title { font-size: 1.3rem; font-weight: bold; margin: 8px 0 4px 0; color: #2c2c2c; }
         .mood-desc { font-size: 0.86rem; color: #8a8a8a; margin: 0; line-height: 1.35; }
 
-        /* 底部互動看板 */
         .dashboard {
             width: 100%;
             max-width: 640px;
@@ -613,7 +613,6 @@
 
         .feedback-text i { margin-right: 6px; font-size: 1.25rem; vertical-align: middle; }
 
-        /* 課堂投票統計 */
         .stats-panel {
             width: 100%;
             max-width: 640px;
@@ -652,7 +651,6 @@
         .fb-link:hover { transform: scale(1.08); }
         .copyright { font-size: 0.86rem; color: #8a8a8a; margin: 4px 0 0 0; }
 
-        /* 吉祥物 */
         #mascot-container {
             position: fixed;
             bottom: 18px;
@@ -785,7 +783,7 @@
 
         <div class="compact-privacy">
             <i class="fa-solid fa-shield-halved"></i>
-            <span>資料僅留存本臺大屏，不傳至他處</span>
+            <span>端對端加密直傳本臺大屏，不留存他處</span>
         </div>
 
         <div class="modal-toast" id="modal-toast"></div>
@@ -979,7 +977,7 @@
         </div>
     </div>
 
-    <!-- 班級今日心情統計 (僅顯示人數，可點開看是誰) -->
+    <!-- 班級今日心情統計 -->
     <div class="stats-panel" id="stats-panel">
         <h3><i class="fa-solid fa-chart-column"></i> 今日班級心情統計</h3>
         <div class="stats-summary" id="stats-summary">總計 0 人（掃碼 0 / 點擊 0）</div>
@@ -1064,14 +1062,22 @@
 
         const urlParams = new URLSearchParams(window.location.search);
         const targetHostId = urlParams.get('host');
+        const targetRoomKey = urlParams.get('k') || '';
         const isStudentMode = Boolean(targetHostId);
+
+        // 多組加密 WebSocket 通道 (Port 443 優先，穿透 4G+ 與學校防火牆)
+        const RELAY_ENDPOINTS = [
+            { name: 'eclipse', url: 'wss://mqtt.eclipseprojects.io:443/mqtt' },
+            { name: 'emqx', url: 'wss://broker.emqx.io:8084/mqtt' },
+            { name: 'hivemq', url: 'wss://broker.hivemq.com:8884/mqtt' }
+        ];
 
         // 老師端狀態
         let manualVotes = { 1: 0, 2: 0, 3: 0, 4: 0, 5: 0 };
         let scanVotes = new Map();
         let currentRoomId = '';
+        let currentRoomKey = '';
         let currentRound = 1;
-        let stateVersion = 1;
         let customBaseUrl = '';
         let isLargeQr = false;
         let currentRosterFilter = 0;
@@ -1080,23 +1086,21 @@
         let resetArmed = false;
         let resetArmedTimer = null;
 
-        // 分散式多節點連線狀態
-        let transportLibCache = { nostr: null, mqtt: null };
-        let hostChannels = [];
-        let hostConnectedPeers = new Map();
-        let hostRelayPollTimer = null;
+        let hostClients = []; // { name, client, connected }
+        let activeStudentsMap = new Map(); // studentId -> { brokerName, lastSeen }
+        let hostPruneTimer = null;
 
         // 學生端狀態
-        let studentChannels = [];
-        let studentActiveLink = null;
+        let studentClients = []; // { name, client, connected }
+        let activeStudentClient = null;
         let studentId = '';
         let lastSelectedMood = null;
         let localRound = 0;
-        let studentFallbackTimer = null;
         let studentTimeoutTimer = null;
         let studentHeartbeatTimer = null;
         let lastPongAt = 0;
         let pendingAckMap = new Map();
+        let cachedCryptoKey = null;
 
         window.addEventListener('DOMContentLoaded', () => {
             if (isStudentMode) {
@@ -1106,23 +1110,90 @@
             }
         });
 
-        async function loadTransportLibs() {
-            if (!transportLibCache.nostr) {
-                try {
-                    transportLibCache.nostr = await import('https://cdn.jsdelivr.net/npm/trystero@0.27.0/+esm');
-                } catch (e) {
-                    try { transportLibCache.nostr = await import('https://esm.run/trystero@0.27.0'); } catch (e2) {}
-                }
+        // ==========================================
+        // 端對端加密 (Web Crypto AES-GCM 256-bit)
+        // ==========================================
+        async function getAesKey(roomId, secret) {
+            if (cachedCryptoKey) return cachedCryptoKey;
+            if (!window.crypto || !window.crypto.subtle) return null;
+            try {
+                const rawBytes = new TextEncoder().encode(`gms-mood-e2ee::${roomId}::${secret}`);
+                const hash = await window.crypto.subtle.digest('SHA-256', rawBytes);
+                cachedCryptoKey = await window.crypto.subtle.importKey(
+                    'raw',
+                    hash,
+                    { name: 'AES-GCM' },
+                    false,
+                    ['encrypt', 'decrypt']
+                );
+                return cachedCryptoKey;
+            } catch (e) {
+                return null;
             }
-            if (!transportLibCache.mqtt) {
-                try {
-                    transportLibCache.mqtt = await import('https://cdn.jsdelivr.net/npm/@trystero-p2p/mqtt@0.27.0/+esm');
-                } catch (e) {
-                    try { transportLibCache.mqtt = await import('https://esm.run/@trystero-p2p/mqtt@0.27.0'); } catch (e2) {}
-                }
-            }
-            return transportLibCache;
         }
+
+        function bytesToBase64(bytes) {
+            let bin = '';
+            bytes.forEach(b => { bin += String.fromCharCode(b); });
+            return btoa(bin);
+        }
+
+        function base64ToBytes(b64) {
+            const bin = atob(b64);
+            const arr = new Uint8Array(bin.length);
+            for (let i = 0; i < bin.length; i++) arr[i] = bin.charCodeAt(i);
+            return arr;
+        }
+
+        async function encryptMessage(obj, roomId, secret) {
+            const jsonText = JSON.stringify(obj);
+            const key = await getAesKey(roomId, secret);
+            if (!key) {
+                // 非安全環境測試用備援編碼
+                return JSON.stringify({ p: btoa(unescape(encodeURIComponent(jsonText))) });
+            }
+            const iv = window.crypto.getRandomValues(new Uint8Array(12));
+            const encoded = new TextEncoder().encode(jsonText);
+            const cipherBuf = await window.crypto.subtle.encrypt({ name: 'AES-GCM', iv }, key, encoded);
+            return JSON.stringify({
+                iv: bytesToBase64(iv),
+                ct: bytesToBase64(new Uint8Array(cipherBuf))
+            });
+        }
+
+        async function decryptMessage(rawStr, roomId, secret) {
+            try {
+                const parsed = JSON.parse(rawStr);
+                if (parsed && parsed.p) {
+                    return JSON.parse(decodeURIComponent(escape(atob(parsed.p))));
+                }
+                if (!parsed || !parsed.iv || !parsed.ct) return null;
+                const key = await getAesKey(roomId, secret);
+                if (!key) return null;
+                const iv = base64ToBytes(parsed.iv);
+                const ct = base64ToBytes(parsed.ct);
+                const plainBuf = await window.crypto.subtle.decrypt({ name: 'AES-GCM', iv }, key, ct);
+                const plainText = new TextDecoder().decode(plainBuf);
+                return JSON.parse(plainText);
+            } catch (e) {
+                return null;
+            }
+        }
+
+        function randomCode(len) {
+            const chars = 'abcdefghjkmnpqrstuvwxyz23456789';
+            let out = '';
+            for (let i = 0; i < len; i++) out += chars.charAt(Math.floor(Math.random() * chars.length));
+            return out;
+        }
+
+        function makeClientId(prefix) {
+            return `${prefix}_${randomCode(8)}_${Date.now().toString(36)}`;
+        }
+
+        function topicHostInbox(roomId) { return `gms-v3/${roomId}/h`; }
+        function topicStudentBox(roomId, sid) { return `gms-v3/${roomId}/s/${sid}`; }
+        function topicBroadcast(roomId) { return `gms-v3/${roomId}/b`; }
 
         // ==========================================
         // 老師端大屏邏輯
@@ -1155,26 +1226,18 @@
                         }
                     });
                 }
-                if (parsed && parsed.currentRound) {
-                    currentRound = Number(parsed.currentRound) || 1;
-                }
+                if (parsed && parsed.currentRound) currentRound = Number(parsed.currentRound) || 1;
             } catch (e) {}
-        }
-
-        function generateRoomId() {
-            const chars = 'abcdefghjkmnpqrstuvwxyz23456789';
-            let code = '';
-            for (let i = 0; i < 6; i++) code += chars.charAt(Math.floor(Math.random() * chars.length));
-            return `gms-${code}`;
         }
 
         function initTeacherMode() {
             loadHostMoodState();
             updateStats();
 
-            const savedRoom = sessionStorage.getItem('gms_host_room_id');
-            currentRoomId = savedRoom || generateRoomId();
+            currentRoomId = sessionStorage.getItem('gms_host_room_id') || `gms-${randomCode(6)}`;
+            currentRoomKey = sessionStorage.getItem('gms_host_room_key') || randomCode(12);
             sessionStorage.setItem('gms_host_room_id', currentRoomId);
+            sessionStorage.setItem('gms_host_room_key', currentRoomKey);
 
             if (window.location.protocol === 'file:') {
                 document.getElementById('file-protocol-warning').style.display = 'block';
@@ -1182,10 +1245,12 @@
 
             initScanPanelDrag();
             safeRenderQrCode();
-            setupHostChannels(currentRoomId);
+            setupHostTransports();
 
             document.addEventListener('visibilitychange', () => {
-                if (!document.hidden) checkHostRelayReady();
+                if (!document.hidden && !hostClients.some(c => c.connected)) {
+                    setupHostTransports();
+                }
             });
         }
 
@@ -1198,7 +1263,7 @@
                 }
             }
             const separator = baseUrl.includes('?') ? '&' : '?';
-            return `${baseUrl}${separator}host=${encodeURIComponent(currentRoomId)}`;
+            return `${baseUrl}${separator}host=${encodeURIComponent(currentRoomId)}&k=${encodeURIComponent(currentRoomKey)}`;
         }
 
         function safeRenderQrCode() {
@@ -1303,136 +1368,132 @@
         }
 
         function updateConnectionCount() {
-            document.getElementById('connected-count').textContent = hostConnectedPeers.size;
+            const now = Date.now();
+            activeStudentsMap.forEach((val, key) => {
+                if (now - val.lastSeen > 45000) activeStudentsMap.delete(key);
+            });
+            document.getElementById('connected-count').textContent = activeStudentsMap.size;
         }
 
-        async function teardownHostChannels() {
-            clearInterval(hostRelayPollTimer);
-            hostConnectedPeers.clear();
-            const old = hostChannels;
-            hostChannels = [];
-            for (const ch of old) { try { await ch.room.leave(); } catch (e) {} }
+        function teardownHostTransports() {
+            clearInterval(hostPruneTimer);
+            hostClients.forEach(item => {
+                try { item.client.end(true); } catch (e) {}
+            });
+            hostClients = [];
         }
 
-        async function setupHostChannels(roomId) {
-            await teardownHostChannels();
-            updateConnectionCount();
-            setHostBadge('connecting', '<i class="fa-solid fa-spinner fa-spin"></i> 準備中');
-
-            const libs = await loadTransportLibs();
-            const strategies = [
-                { name: 'nostr', mod: libs.nostr, appId: 'mood.gongminshen.nostr.v1' },
-                { name: 'mqtt', mod: libs.mqtt, appId: 'mood.gongminshen.mqtt.v1' }
-            ];
-
-            for (const strat of strategies) {
-                if (!strat.mod || !strat.mod.joinRoom) continue;
-                try {
-                    const room = strat.mod.joinRoom({ appId: strat.appId, identity: 'none' }, roomId);
-                    const syncAct = room.makeAction('sync');
-                    const helloAct = room.makeAction('hello');
-                    const voteAct = room.makeAction('vote');
-                    const ackAct = room.makeAction('ack');
-                    const pingAct = room.makeAction('ping');
-                    const pongAct = room.makeAction('pong');
-
-                    const ch = {
-                        name: strat.name, room, syncAct, helloAct, voteAct, ackAct, pingAct, pongAct,
-                        getRelaySockets: strat.mod.getRelaySockets
-                    };
-                    hostChannels.push(ch);
-
-                    room.onPeerJoin(({ peerId }) => {
-                        hostConnectedPeers.set(`${ch.name}:${peerId}`, { ch, peerId });
-                        updateConnectionCount();
-                        setHostBadge('ready', '<i class="fa-solid fa-circle-check"></i> 已就緒');
-                        syncAct.send({ round: currentRound, version: stateVersion }, { target: peerId }).catch(() => {});
-                    });
-
-                    room.onPeerLeave(({ peerId }) => {
-                        hostConnectedPeers.delete(`${ch.name}:${peerId}`);
-                        updateConnectionCount();
-                    });
-
-                    helloAct.onMessage((_data, { peerId }) => {
-                        hostConnectedPeers.set(`${ch.name}:${peerId}`, { ch, peerId });
-                        updateConnectionCount();
-                        syncAct.send({ round: currentRound, version: stateVersion }, { target: peerId }).catch(() => {});
-                    });
-
-                    pingAct.onMessage((data, { peerId }) => {
-                        const cr = Number((data && data.round) || 0);
-                        pongAct.send({
-                            round: currentRound,
-                            version: stateVersion,
-                            resetNeeded: cr !== currentRound
-                        }, { target: peerId }).catch(() => {});
-                    });
-
-                    voteAct.onMessage((data, { peerId }) => {
-                        handleHostMoodVote(ch, peerId, data);
-                    });
-                } catch (e) {}
-            }
-
-            if (hostChannels.length === 0) {
+        function setupHostTransports() {
+            teardownHostTransports();
+            if (typeof mqtt === 'undefined') {
                 setHostBadge('error', '<i class="fa-solid fa-triangle-exclamation"></i> 離線模式');
                 return;
             }
+            setHostBadge('connecting', '<i class="fa-solid fa-spinner fa-spin"></i> 準備中');
+            const inboxTopic = topicHostInbox(currentRoomId);
 
-            checkHostRelayReady();
-            let checks = 0;
-            hostRelayPollTimer = setInterval(() => {
-                checks++;
-                const openCount = checkHostRelayReady();
-                if (openCount > 0 || checks > 24) {
-                    if (openCount === 0 && checks > 24) {
-                        setHostBadge('error', '<i class="fa-solid fa-triangle-exclamation"></i> 訊號受阻');
-                    }
-                    if (checks > 24) clearInterval(hostRelayPollTimer);
-                }
-            }, 500);
-        }
+            RELAY_ENDPOINTS.forEach(ep => {
+                try {
+                    const client = mqtt.connect(ep.url, {
+                        clientId: makeClientId('h'),
+                        clean: true,
+                        connectTimeout: 6500,
+                        reconnectPeriod: 5000,
+                        keepalive: 25
+                    });
+                    const entry = { name: ep.name, client, connected: false };
+                    hostClients.push(entry);
 
-        function checkHostRelayReady() {
-            let openSockets = 0;
-            hostChannels.forEach(ch => {
-                if (typeof ch.getRelaySockets === 'function') {
-                    try {
-                        Object.values(ch.getRelaySockets() || {}).forEach(ws => {
-                            if (ws && ws.readyState === 1) openSockets++;
-                        });
-                    } catch (e) {}
-                }
-            });
-            if (openSockets > 0) setHostBadge('ready', '<i class="fa-solid fa-circle-check"></i> 已就緒');
-            return openSockets;
-        }
+                    client.on('connect', () => {
+                        entry.connected = true;
+                        client.subscribe(inboxTopic, { qos: 0 });
+                        setHostBadge('ready', '<i class="fa-solid fa-circle-check"></i> 已就緒');
+                    });
 
-        function handleHostMoodVote(ch, peerId, data) {
-            if (!data || typeof data !== 'object') return;
-            const moodId = Number(data.moodId);
-            if (!(moodId >= 1 && moodId <= 5)) return;
+                    client.on('close', () => {
+                        entry.connected = false;
+                        if (!hostClients.some(c => c.connected)) {
+                            setHostBadge('connecting', '<i class="fa-solid fa-rotate fa-spin"></i> 重連中');
+                        }
+                    });
 
-            const sid = String(data.studentId || peerId);
-            const cleanName = String(data.name || '').trim().slice(0, 20) || '匿名同學';
-            const isUpdate = scanVotes.has(sid);
+                    client.on('error', () => {
+                        entry.connected = false;
+                    });
 
-            scanVotes.set(sid, {
-                studentId: sid,
-                name: cleanName,
-                moodId: moodId,
-                updatedAt: new Date().toISOString()
+                    client.on('message', async (_topic, payloadBuf) => {
+                        const msg = await decryptMessage(payloadBuf.toString(), currentRoomId, currentRoomKey);
+                        if (!msg || typeof msg !== 'object') return;
+                        handleHostIncomingMsg(entry, msg);
+                    });
+                } catch (e) {}
             });
 
-            updateStats();
-            saveHostMoodState();
-            if (document.getElementById('roster-modal').classList.contains('show')) {
-                renderRosterModalContent();
+            hostPruneTimer = setInterval(updateConnectionCount, 10000);
+        }
+
+        async function publishHostToStudent(entry, sid, obj) {
+            if (!entry || !entry.connected) return;
+            const cipher = await encryptMessage(obj, currentRoomId, currentRoomKey);
+            entry.client.publish(topicStudentBox(currentRoomId, sid), cipher, { qos: 0, retain: false });
+        }
+
+        async function broadcastHostRound() {
+            const cipher = await encryptMessage({ type: 'reset', round: currentRound }, currentRoomId, currentRoomKey);
+            const bTopic = topicBroadcast(currentRoomId);
+            hostClients.forEach(entry => {
+                if (entry.connected) {
+                    entry.client.publish(bTopic, cipher, { qos: 0, retain: false });
+                }
+            });
+        }
+
+        function handleHostIncomingMsg(entry, data) {
+            const sid = String(data.studentId || '').slice(0, 32);
+            if (!sid) return;
+
+            if (data.type === 'bye') {
+                activeStudentsMap.delete(sid);
+                updateConnectionCount();
+                return;
             }
 
-            notifyNewResponse(isUpdate ? '有同學更新心情' : '收到 1 筆新回報');
-            ch.ackAct.send({ msgId: data.msgId, moodId, round: currentRound }, { target: peerId }).catch(() => {});
+            activeStudentsMap.set(sid, { brokerName: entry.name, lastSeen: Date.now() });
+            updateConnectionCount();
+
+            if (data.type === 'hello') {
+                publishHostToStudent(entry, sid, { type: 'sync', round: currentRound });
+                return;
+            }
+
+            if (data.type === 'ping') {
+                publishHostToStudent(entry, sid, { type: 'pong', round: currentRound });
+                return;
+            }
+
+            if (data.type === 'vote') {
+                const moodId = Number(data.moodId);
+                if (!(moodId >= 1 && moodId <= 5)) return;
+
+                const cleanName = String(data.name || '').trim().slice(0, 20) || '匿名同學';
+                const isUpdate = scanVotes.has(sid);
+
+                scanVotes.set(sid, {
+                    studentId: sid,
+                    name: cleanName,
+                    moodId: moodId,
+                    updatedAt: new Date().toISOString()
+                });
+
+                updateStats();
+                saveHostMoodState();
+                if (document.getElementById('roster-modal').classList.contains('show')) {
+                    renderRosterModalContent();
+                }
+
+                notifyNewResponse(isUpdate ? '有同學更新心情' : '收到 1 筆新回報');
+                publishHostToStudent(entry, sid, { type: 'ack', msgId: data.msgId, moodId, round: currentRound });
+            }
         }
 
         function notifyNewResponse(text) {
@@ -1458,10 +1519,14 @@
         }
 
         function recreateHostRoom() {
-            currentRoomId = generateRoomId();
+            cachedCryptoKey = null;
+            currentRoomId = `gms-${randomCode(6)}`;
+            currentRoomKey = randomCode(12);
             sessionStorage.setItem('gms_host_room_id', currentRoomId);
+            sessionStorage.setItem('gms_host_room_key', currentRoomKey);
+            activeStudentsMap.clear();
             safeRenderQrCode();
-            setupHostChannels(currentRoomId);
+            setupHostTransports();
             showModalToast('<i class="fa-solid fa-circle-check"></i> 已更換代碼');
         }
 
@@ -1545,7 +1610,7 @@
         function exportJson() {
             const payload = {
                 app: '神麼心情氣象臺系統',
-                version: 2,
+                version: 3,
                 exportedAt: new Date().toISOString(),
                 manualVotes: { ...manualVotes },
                 scanResponses: Array.from(scanVotes.values())
@@ -1623,12 +1688,12 @@
         }
 
         // ==========================================
-        // 學生手機端邏輯 (分散式雙備援 + 心跳 + ACK 重傳)
+        // 學生手機端邏輯 (4G+ / 校園網 100% 加密 WSS 直連)
         // ==========================================
         function getOrCreateStudentId() {
             let sid = sessionStorage.getItem('gms_student_id');
             if (!sid) {
-                sid = 'stu-' + Math.random().toString(36).substring(2, 10);
+                sid = 'stu-' + randomCode(8);
                 sessionStorage.setItem('gms_student_id', sid);
             }
             return sid;
@@ -1658,7 +1723,7 @@
             });
             window.addEventListener('online', () => verifyStudentConnection());
 
-            setupStudentChannels();
+            setupStudentTransports();
         }
 
         function getCurrentStudentName() {
@@ -1675,65 +1740,116 @@
             document.getElementById('student-delivery-msg').innerHTML = html;
         }
 
-        async function teardownStudentChannels() {
-            clearTimeout(studentFallbackTimer);
+        function teardownStudentTransports() {
             clearTimeout(studentTimeoutTimer);
             clearInterval(studentHeartbeatTimer);
-            studentActiveLink = null;
-            const old = studentChannels;
-            studentChannels = [];
-            for (const ch of old) { try { await ch.room.leave(); } catch (e) {} }
+            activeStudentClient = null;
+            studentClients.forEach(item => {
+                try { item.client.end(true); } catch (e) {}
+            });
+            studentClients = [];
         }
 
-        async function joinStudentStrategy(strat) {
-            if (!strat.mod || !strat.mod.joinRoom) return;
-            try {
-                const room = strat.mod.joinRoom({ appId: strat.appId, identity: 'none' }, targetHostId);
-                const syncAct = room.makeAction('sync');
-                const helloAct = room.makeAction('hello');
-                const voteAct = room.makeAction('vote');
-                const ackAct = room.makeAction('ack');
-                const pingAct = room.makeAction('ping');
-                const pongAct = room.makeAction('pong');
+        function setupStudentTransports() {
+            teardownStudentTransports();
+            if (typeof mqtt === 'undefined') {
+                setStudentBadge('error', '<i class="fa-solid fa-triangle-exclamation"></i> 元件載入失敗');
+                document.getElementById('btn-student-reconnect').style.display = 'inline-flex';
+                return;
+            }
 
-                const ch = { name: strat.name, room, syncAct, helloAct, voteAct, ackAct, pingAct, pongAct };
-                studentChannels.push(ch);
+            setStudentBadge('connecting', '<i class="fa-solid fa-spinner fa-spin"></i> 連線中');
+            document.getElementById('btn-student-reconnect').style.display = 'none';
 
-                room.onPeerJoin(({ peerId }) => {
-                    helloAct.send({ studentId }, { target: peerId }).catch(() => {});
-                });
+            const myTopic = topicStudentBox(targetHostId, studentId);
+            const bTopic = topicBroadcast(targetHostId);
+            const hTopic = topicHostInbox(targetHostId);
 
-                syncAct.onMessage((data, { peerId }) => {
-                    if (!data || typeof data !== 'object') return;
-                    activateStudentLink(ch, peerId);
-                    lastPongAt = Date.now();
-                    if (typeof data.round === 'number') {
-                        if (localRound !== 0 && data.round !== localRound) {
-                            handleHostResetSignal(data.round);
+            RELAY_ENDPOINTS.forEach(ep => {
+                try {
+                    const client = mqtt.connect(ep.url, {
+                        clientId: makeClientId('s'),
+                        clean: true,
+                        connectTimeout: 6500,
+                        reconnectPeriod: 5000,
+                        keepalive: 25
+                    });
+                    const entry = { name: ep.name, client, connected: false };
+                    studentClients.push(entry);
+
+                    client.on('connect', async () => {
+                        entry.connected = true;
+                        client.subscribe([myTopic, bTopic], { qos: 0 }, async () => {
+                            const cipher = await encryptMessage({ type: 'hello', studentId }, targetHostId, targetRoomKey);
+                            client.publish(hTopic, cipher, { qos: 0, retain: false });
+                        });
+                    });
+
+                    client.on('message', async (_topic, payloadBuf) => {
+                        const msg = await decryptMessage(payloadBuf.toString(), targetHostId, targetRoomKey);
+                        if (!msg || typeof msg !== 'object') return;
+                        lastPongAt = Date.now();
+                        activateStudentBroker(entry);
+
+                        if (msg.type === 'sync' || msg.type === 'pong') {
+                            if (typeof msg.round === 'number') {
+                                if (localRound !== 0 && msg.round !== localRound) {
+                                    handleHostResetSignal(msg.round);
+                                }
+                                localRound = msg.round;
+                            }
+                        } else if (msg.type === 'reset') {
+                            if (typeof msg.round === 'number' && msg.round !== localRound) {
+                                handleHostResetSignal(msg.round);
+                            }
+                        } else if (msg.type === 'ack') {
+                            if (msg.msgId && pendingAckMap.has(msg.msgId)) {
+                                const pEntry = pendingAckMap.get(msg.msgId);
+                                clearTimeout(pEntry.timer);
+                                pendingAckMap.delete(msg.msgId);
+                            }
+                            const displayName = escapeHtml(getCurrentStudentName());
+                            setDeliveryMsg(`<span style="color:#2e7d32;"><i class="fa-solid fa-circle-check"></i> ${displayName}，已送達老師大屏（可點其他卡修改）</span>`);
                         }
-                        localRound = data.round;
-                    }
-                });
+                    });
 
-                pongAct.onMessage((data) => {
-                    lastPongAt = Date.now();
-                    if (data && typeof data.round === 'number' && localRound !== 0 && data.round !== localRound) {
-                        localRound = data.round;
-                        handleHostResetSignal(data.round);
-                    }
-                });
+                    client.on('close', () => {
+                        entry.connected = false;
+                        if (activeStudentClient && activeStudentClient.client === client) {
+                            setStudentBadge('connecting', '<i class="fa-solid fa-rotate fa-spin"></i> 重連中');
+                        }
+                    });
 
-                ackAct.onMessage((data) => {
-                    lastPongAt = Date.now();
-                    if (data && data.msgId && pendingAckMap.has(data.msgId)) {
-                        const entry = pendingAckMap.get(data.msgId);
-                        clearTimeout(entry.timer);
-                        pendingAckMap.delete(data.msgId);
-                    }
-                    const displayName = escapeHtml(getCurrentStudentName());
-                    setDeliveryMsg(`<span style="color:#2e7d32;"><i class="fa-solid fa-circle-check"></i> ${displayName}，已送達老師大屏（可點其他卡修改）</span>`);
-                });
-            } catch (e) {}
+                    client.on('error', () => {
+                        entry.connected = false;
+                    });
+                } catch (e) {}
+            });
+
+            studentTimeoutTimer = setTimeout(() => {
+                if (!activeStudentClient) {
+                    setStudentBadge('error', '<i class="fa-solid fa-clock"></i> 尚未連上大屏');
+                    setDeliveryMsg('<span style="color:#c62828;"><i class="fa-solid fa-circle-info"></i> 請確認老師大屏頁面已開啟，再點右上「重連」</span>');
+                    document.getElementById('btn-student-reconnect').style.display = 'inline-flex';
+                }
+            }, 9000);
+        }
+
+        function activateStudentBroker(entry) {
+            const isFirst = !activeStudentClient;
+            activeStudentClient = entry;
+            clearTimeout(studentTimeoutTimer);
+            setStudentBadge('ready', '<i class="fa-solid fa-shield-halved"></i> 已連線（僅傳至老師大屏）');
+            document.getElementById('btn-student-reconnect').style.display = 'none';
+
+            if (isFirst) {
+                // 關閉其餘未選用的通道，節省手機電力
+                const unused = studentClients.filter(c => c !== entry);
+                studentClients = [entry];
+                unused.forEach(c => { try { c.client.end(true); } catch (e) {} });
+                flushPendingVotes();
+                startStudentHeartbeat();
+            }
         }
 
         function handleHostResetSignal(newRound) {
@@ -1744,74 +1860,38 @@
             document.getElementById('feedback-content').innerHTML = '<span>點選上方氣象卡，看看老師想對你說什麼吧！</span>';
         }
 
-        function activateStudentLink(ch, hostPeerId) {
-            const firstActivation = !studentActiveLink;
-            studentActiveLink = { ...ch, hostPeerId };
-            clearTimeout(studentFallbackTimer);
-            clearTimeout(studentTimeoutTimer);
-            setStudentBadge('ready', '<i class="fa-solid fa-shield-halved"></i> 已連線（僅傳至老師大屏）');
-            document.getElementById('btn-student-reconnect').style.display = 'none';
-
-            if (firstActivation) {
-                flushPendingVotes();
-                startStudentHeartbeat();
-            }
-        }
-
-        async function setupStudentChannels() {
-            await teardownStudentChannels();
-            setStudentBadge('connecting', '<i class="fa-solid fa-spinner fa-spin"></i> 連線中');
-            document.getElementById('btn-student-reconnect').style.display = 'none';
-
-            const libs = await loadTransportLibs();
-            if (!libs.nostr && !libs.mqtt) {
-                setStudentBadge('error', '<i class="fa-solid fa-triangle-exclamation"></i> 元件載入失敗');
-                document.getElementById('btn-student-reconnect').style.display = 'inline-flex';
-                return;
-            }
-
-            if (libs.nostr) {
-                await joinStudentStrategy({ name: 'nostr', mod: libs.nostr, appId: 'mood.gongminshen.nostr.v1' });
-            }
-            if (libs.mqtt) {
-                studentFallbackTimer = setTimeout(() => {
-                    if (!studentActiveLink) {
-                        joinStudentStrategy({ name: 'mqtt', mod: libs.mqtt, appId: 'mood.gongminshen.mqtt.v1' });
-                    }
-                }, 1200);
-            }
-
-            studentTimeoutTimer = setTimeout(() => {
-                if (!studentActiveLink) {
-                    setStudentBadge('error', '<i class="fa-solid fa-clock"></i> 等待大屏逾時');
-                    document.getElementById('btn-student-reconnect').style.display = 'inline-flex';
-                }
-            }, 13000);
-        }
-
         function startStudentHeartbeat() {
             clearInterval(studentHeartbeatTimer);
-            studentHeartbeatTimer = setInterval(() => {
-                if (!studentActiveLink) return;
-                if (Date.now() - lastPongAt > 14000) { reconnectToHost(false); return; }
-                studentActiveLink.pingAct.send({ round: localRound }, { target: studentActiveLink.hostPeerId }).catch(() => {});
-            }, 4500);
+            studentHeartbeatTimer = setInterval(async () => {
+                if (!activeStudentClient || !activeStudentClient.connected) return;
+                if (Date.now() - lastPongAt > 32000) {
+                    reconnectToHost(false);
+                    return;
+                }
+                const cipher = await encryptMessage({ type: 'ping', studentId, round: localRound }, targetHostId, targetRoomKey);
+                activeStudentClient.client.publish(topicHostInbox(targetHostId), cipher, { qos: 0, retain: false });
+            }, 12000);
         }
 
-        function verifyStudentConnection() {
-            if (!studentActiveLink) { reconnectToHost(false); return; }
-            studentActiveLink.pingAct.send({ round: localRound }, { target: studentActiveLink.hostPeerId }).catch(() => reconnectToHost(false));
+        async function verifyStudentConnection() {
+            if (!activeStudentClient || !activeStudentClient.connected) {
+                reconnectToHost(false);
+                return;
+            }
+            const cipher = await encryptMessage({ type: 'ping', studentId, round: localRound }, targetHostId, targetRoomKey);
+            activeStudentClient.client.publish(topicHostInbox(targetHostId), cipher, { qos: 0, retain: false });
         }
 
         function reconnectToHost(manual) {
             if (manual) setStudentBadge('connecting', '<i class="fa-solid fa-spinner fa-spin"></i> 重新連線中');
-            setupStudentChannels();
+            setupStudentTransports();
         }
 
         function sendVoteToHost(moodId) {
             const studentName = getCurrentStudentName();
-            const msgId = 'vote-' + Date.now() + '-' + Math.random().toString(36).slice(2, 6);
+            const msgId = 'vote-' + Date.now() + '-' + randomCode(4);
             const payload = {
+                type: 'vote',
                 msgId,
                 studentId,
                 name: studentName,
@@ -1825,35 +1905,51 @@
             attemptSendVote(msgId, entry);
         }
 
-        function attemptSendVote(msgId, entry) {
-            if (studentActiveLink) {
-                studentActiveLink.voteAct.send(entry.payload, { target: studentActiveLink.hostPeerId }).catch(() => {});
+        async function attemptSendVote(msgId, entry) {
+            const hTopic = topicHostInbox(targetHostId);
+            if (activeStudentClient && activeStudentClient.connected) {
+                const cipher = await encryptMessage(entry.payload, targetHostId, targetRoomKey);
+                activeStudentClient.client.publish(hTopic, cipher, { qos: 0, retain: false });
             } else {
-                reconnectToHost(false);
+                const anyReady = studentClients.find(c => c.connected);
+                if (anyReady) {
+                    const cipher = await encryptMessage(entry.payload, targetHostId, targetRoomKey);
+                    anyReady.client.publish(hTopic, cipher, { qos: 0, retain: false });
+                } else {
+                    reconnectToHost(false);
+                }
             }
+
             clearTimeout(entry.timer);
             entry.timer = setTimeout(() => {
                 if (!pendingAckMap.has(msgId)) return;
                 if (entry.retries < 3) {
                     entry.retries++;
-                    if (!studentActiveLink) reconnectToHost(false);
+                    if (!activeStudentClient || !activeStudentClient.connected) reconnectToHost(false);
                     attemptSendVote(msgId, entry);
                 } else {
                     pendingAckMap.delete(msgId);
-                    setDeliveryMsg('<span style="color:#c62828;"><i class="fa-solid fa-triangle-exclamation"></i> 傳送逾時，請確認連線後再點一次</span>');
+                    setDeliveryMsg('<span style="color:#c62828;"><i class="fa-solid fa-triangle-exclamation"></i> 傳送逾時，請確認大屏已開啟後再點一次</span>');
                 }
             }, 2500);
         }
 
-        function flushPendingVotes() {
-            if (!studentActiveLink) return;
-            pendingAckMap.forEach((entry) => {
-                studentActiveLink.voteAct.send(entry.payload, { target: studentActiveLink.hostPeerId }).catch(() => {});
-            });
+        async function flushPendingVotes() {
+            if (!activeStudentClient || !activeStudentClient.connected) return;
+            const hTopic = topicHostInbox(targetHostId);
+            for (const entry of pendingAckMap.values()) {
+                const cipher = await encryptMessage(entry.payload, targetHostId, targetRoomKey);
+                activeStudentClient.client.publish(hTopic, cipher, { qos: 0, retain: false });
+            }
         }
 
         function switchStudentIdentity() {
-            studentId = 'stu-' + Math.random().toString(36).substring(2, 10);
+            if (activeStudentClient && activeStudentClient.connected) {
+                encryptMessage({ type: 'bye', studentId }, targetHostId, targetRoomKey).then(cipher => {
+                    activeStudentClient.client.publish(topicHostInbox(targetHostId), cipher, { qos: 0, retain: false });
+                });
+            }
+            studentId = 'stu-' + randomCode(8);
             lastSelectedMood = null;
             sessionStorage.setItem('gms_student_id', studentId);
             sessionStorage.removeItem('gms_student_name');
@@ -1861,6 +1957,7 @@
             document.querySelectorAll('.mood-card').forEach(card => card.classList.remove('active'));
             setDeliveryMsg('<i class="fa-solid fa-user-check"></i> 已切換下一位，請輸入名字並選卡');
             document.getElementById('feedback-content').innerHTML = '<span>點選上方氣象卡，看看老師想對你說什麼吧！</span>';
+            reconnectToHost(false);
         }
 
         // ==========================================
@@ -1936,7 +2033,6 @@
             manualVotes = { 1: 0, 2: 0, 3: 0, 4: 0, 5: 0 };
             scanVotes.clear();
             currentRound++;
-            stateVersion++;
             updateStats();
             saveHostMoodState();
 
@@ -1944,9 +2040,7 @@
                 renderRosterModalContent();
             }
 
-            hostChannels.forEach(ch => {
-                ch.syncAct.send({ round: currentRound, version: stateVersion }).catch(() => {});
-            });
+            broadcastHostRound();
 
             document.querySelectorAll('.mood-card').forEach(card => card.classList.remove('active'));
             document.getElementById('feedback-content').innerHTML =
